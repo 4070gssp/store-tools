@@ -76,7 +76,7 @@ function writeRow_(d) {
 function readLabel_(b64, mime) {
   var key = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
   if (!key) throw new Error('GEMINI_API_KEY が未設定です');
-  var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + GEMINI_MODEL + ':generateContent?key=' + key;
+  var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + GEMINI_MODEL + ':generateContent';
   var payload = {
     contents: [{ parts: [ { text: PROMPT }, { inline_data: { mime_type: mime, data: b64 } } ] }],
     generationConfig: {
@@ -88,6 +88,7 @@ function readLabel_(b64, mime) {
   };
   var res = UrlFetchApp.fetch(url, {
     method: 'post', contentType: 'application/json',
+    headers: { 'x-goog-api-key': key.trim() },
     payload: JSON.stringify(payload), muteHttpExceptions: true
   });
   if (res.getResponseCode() !== 200) {
