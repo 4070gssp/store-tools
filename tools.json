@@ -1,4 +1,19 @@
 {
   "baseUrl": "https://4070gssp.github.io/store-tools/",
-  "tools": {}
+  "tools": {
+    "haiki-seiniku": {
+      "template": "haiki-label",
+      "title": "精肉 廃棄ロス管理",
+      "stores": [],
+      "modes": [
+        "label",
+        "jan"
+      ],
+      "defaultMode": "label",
+      "sheetName": "廃棄記録_ラベル",
+      "taxRate": 0.08,
+      "appToken": "4qNAzmCdYeZZ43cxUbubeSBq",
+      "gasUrl": ""
+    }
+  }
 }

@@ -1,0 +1,1252 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>廃棄ロス管理ツール(ラベル読取版)</title>
+<meta name="theme-color" content="#0A0F0D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+  :root{
+    --bg:#0A0F0D; --surface:#121A16; --surface-2:#182019; --border:#213028; --border-soft:#182420;
+    --ink:#EAF2ED; --muted:#7C9088; --muted-dim:#546059;
+    --scan:#FF3B30; --scan-dim:rgba(255,59,48,0.14);
+    --data:#39FF88; --data-dim:rgba(57,255,136,0.12);
+    --amber:#FFB020; --amber-dim:rgba(255,176,32,0.14);
+    --white:#FFFFFF;
+    --font-display:'Space Grotesk','Noto Sans JP',sans-serif;
+    --font-body:'Inter','Noto Sans JP',sans-serif;
+    --font-mono:'JetBrains Mono',monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:radial-gradient(circle at 1px 1px, rgba(57,255,136,0.05) 1px, transparent 0) 0 0/22px 22px, var(--bg);
+    color:var(--ink); font-family:var(--font-body); -webkit-tap-highlight-color:transparent;
+    min-height:100vh; padding-bottom:28px;
+  }
+  h1,h2,h3{font-family:var(--font-display);}
+  button{font-family:inherit; cursor:pointer;}
+  input,select,textarea{font-family:inherit;}
+
+  .cf-wrap{position:relative;}
+  .cf-wrap > .cf{position:absolute; width:14px; height:14px; pointer-events:none; z-index:2;}
+  .cf-wrap > .cf-tl{top:-1px; left:-1px; border-top:2px solid var(--cf-color, var(--data)); border-left:2px solid var(--cf-color, var(--data));}
+  .cf-wrap > .cf-tr{top:-1px; right:-1px; border-top:2px solid var(--cf-color, var(--data)); border-right:2px solid var(--cf-color, var(--data));}
+  .cf-wrap > .cf-bl{bottom:-1px; left:-1px; border-bottom:2px solid var(--cf-color, var(--data)); border-left:2px solid var(--cf-color, var(--data));}
+  .cf-wrap > .cf-br{bottom:-1px; right:-1px; border-bottom:2px solid var(--cf-color, var(--data)); border-right:2px solid var(--cf-color, var(--data));}
+  .cf-scan{--cf-color:var(--scan);}
+
+  @keyframes sweep{
+    0%{transform:translateY(0); opacity:.15;} 8%{opacity:.9;} 50%{opacity:.55;} 92%{opacity:.9;}
+    100%{transform:translateY(var(--sweep-h,120px)); opacity:.15;}
+  }
+  .scanline{
+    position:absolute; left:6%; right:6%; top:0; height:2px; background:var(--scan);
+    box-shadow:0 0 8px 1px var(--scan), 0 0 18px 3px rgba(255,59,48,0.5);
+    animation:sweep 2.6s ease-in-out infinite alternate; pointer-events:none; z-index:1;
+  }
+
+  header{position:sticky; top:0; z-index:30; background:var(--surface); border-bottom:1px solid var(--border); padding:16px;}
+  .header-row{display:flex; align-items:center; justify-content:space-between; gap:8px;}
+  .brand{display:flex; flex-direction:column; gap:3px; min-width:0; flex:1;}
+  .brand .eyebrow{font-family:var(--font-mono); font-size:10.5px; letter-spacing:.22em; color:var(--data); font-weight:600;}
+  .brand h1{font-size:19px; margin:0; font-weight:700; color:var(--white); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .icon-btn{background:var(--surface-2); border:1px solid var(--border); color:var(--data); width:40px; height:40px; border-radius:8px; display:flex; align-items:center; justify-content:center; flex-shrink:0;}
+  .icon-btn:active{background:var(--data-dim); border-color:var(--data);}
+  .icon-btn svg{width:19px; height:19px;}
+  .lang-switch{display:flex; align-items:center; background:var(--surface-2); border:1px solid var(--border); border-radius:8px; padding:2px; gap:2px; flex-shrink:0;}
+  .lang-switch button{width:30px; height:36px; border:none; background:transparent; color:var(--muted); font-family:var(--font-mono); font-size:10px; font-weight:700; border-radius:6px;}
+  .lang-switch button.active{background:var(--data-dim); color:var(--data);}
+
+  .store-row{margin-top:14px;}
+  .store-row label{font-family:var(--font-mono); font-size:10px; letter-spacing:.16em; color:var(--muted); display:block; margin-bottom:6px; text-transform:uppercase;}
+  select#storeSelect{
+    width:100%; appearance:none; -webkit-appearance:none;
+    background:var(--surface-2) url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="%2339FF88"><path d="M5.25 7.5L10 12.25L14.75 7.5H5.25Z"/></svg>') no-repeat right 14px center;
+    background-size:16px; color:var(--white); border:1px solid var(--border); border-radius:8px;
+    padding:13px 40px 13px 14px; font-family:var(--font-mono); font-size:15px; font-weight:600;
+  }
+
+  .stats{display:flex; gap:10px; flex-wrap:wrap;}
+  .stat-card{flex:1; min-width:30%; background:var(--surface); border-radius:10px; padding:13px 14px; border:1px solid var(--border); position:relative;}
+  .stat-card .eyebrow{font-family:var(--font-mono); font-size:9.5px; letter-spacing:.14em; color:var(--muted); text-transform:uppercase;}
+  .stat-card .num{font-family:var(--font-mono); font-size:22px; font-weight:700; line-height:1.3; color:var(--data); text-shadow:0 0 12px rgba(57,255,136,0.35); white-space:nowrap;}
+  .stat-card .label{font-size:11px; color:var(--muted); margin-top:2px;}
+  .stat-card.pending{--cf-color:var(--amber);}
+  .stat-card.pending .num{color:var(--amber); text-shadow:0 0 12px rgba(255,176,32,0.35);}
+  .stat-card.pending button{margin-top:8px; font-family:var(--font-mono); font-size:10.5px; background:var(--amber-dim); color:var(--amber); border:1px solid var(--amber); padding:5px 9px; border-radius:6px; font-weight:600;}
+
+  main{padding:16px;}
+
+  .scan-launch{
+    width:100%; border:1px solid var(--scan); border-radius:14px;
+    background:linear-gradient(180deg,#1A0F0E 0%,var(--surface) 70%);
+    color:var(--white); padding:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;
+    position:relative; overflow:hidden; height:168px;
+  }
+  .scan-launch:active{transform:scale(.99);}
+  .scan-launch .icon-wrap{width:52px; height:52px; border-radius:50%; background:var(--scan-dim); border:1px solid var(--scan); display:flex; align-items:center; justify-content:center; z-index:2;}
+  .scan-launch .icon-wrap svg{width:24px; height:24px; stroke:var(--scan);}
+  .scan-launch .title{font-family:var(--font-display); font-size:18px; font-weight:700; z-index:2;}
+  .scan-launch .sub{font-family:var(--font-mono); font-size:10.5px; color:var(--muted); z-index:2; letter-spacing:.03em;}
+  .alt-row{display:flex; gap:10px; margin-top:10px;}
+  .alt-btn{flex:1; background:var(--surface); border:1px solid var(--border); color:var(--muted); border-radius:10px; padding:11px; font-size:12px; font-family:var(--font-mono); font-weight:600;}
+  .alt-btn:active{border-color:var(--data); color:var(--data);}
+
+  /* mode switch */
+  .mode-switch{display:flex; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:4px; gap:4px; margin-bottom:12px;}
+  .mode-switch button{flex:1; border:none; background:transparent; color:var(--muted); border-radius:9px; padding:11px 6px; font-family:var(--font-display); font-weight:700; font-size:13.5px; display:flex; flex-direction:column; align-items:center; gap:2px;}
+  .mode-switch button small{font-family:var(--font-mono); font-size:9.5px; font-weight:600; letter-spacing:.04em; opacity:.8;}
+  .mode-switch button.active{background:var(--scan-dim); color:var(--white); box-shadow:inset 0 0 0 1px var(--scan);}
+  .mode-switch button.active small{color:var(--scan);}
+  body.mode-jan .only-label{display:none !important;}
+  body:not(.mode-jan) .only-jan{display:none !important;}
+  .log-item .type-tag{font-family:var(--font-mono); font-size:9px; padding:1px 5px; border-radius:4px; margin-right:5px; border:1px solid var(--border); color:var(--muted);}
+  #reader{width:100%; height:100%;}
+  #reader video{object-fit:cover !important; width:100% !important; height:100% !important;}
+
+  section.log{margin-top:24px;}
+  section.log h2{font-family:var(--font-mono); font-size:11px; letter-spacing:.16em; text-transform:uppercase; margin:0 0 10px; color:var(--muted); font-weight:600;}
+  .log-empty{text-align:center; color:var(--muted-dim); font-size:12.5px; padding:30px 10px; background:var(--surface); border-radius:10px; border:1px dashed var(--border); font-family:var(--font-mono);}
+  .log-item{background:var(--surface); border-radius:10px; padding:11px 14px; margin-bottom:8px; display:flex; align-items:center; gap:12px; border:1px solid var(--border);}
+  .log-item .badge{background:var(--data-dim); color:var(--data); font-weight:700; font-size:10.5px; font-family:var(--font-mono); padding:4px 8px; border-radius:5px; flex-shrink:0;}
+  .log-item .main{flex:1; min-width:0;}
+  .log-item .pname{font-size:13.5px; font-weight:600; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .log-item .pmeta{font-family:var(--font-mono); font-size:10.5px; color:var(--muted); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .log-item .qty{font-family:var(--font-mono); font-weight:700; color:var(--amber); font-size:14px; flex-shrink:0;}
+  .log-item .qty.neg{color:var(--scan);}
+  .log-item .time{font-family:var(--font-mono); font-size:10px; color:var(--muted); flex-shrink:0; width:42px; text-align:right;}
+  .log-item.is-pending{border-color:var(--amber);}
+  .log-item.is-pending .time{color:var(--amber);}
+
+  /* camera overlay */
+  .overlay{position:fixed; inset:0; background:#050807; z-index:100; display:flex; flex-direction:column;}
+  .overlay.hidden{display:none;}
+  .overlay-top{display:flex; align-items:center; justify-content:space-between; padding:16px; color:var(--white); border-bottom:1px solid var(--border-soft);}
+  .overlay-top h3{margin:0; font-size:14px; font-weight:600; font-family:var(--font-mono); letter-spacing:.06em; color:var(--data);}
+  .close-btn{background:var(--surface-2); border:1px solid var(--border); color:var(--white); width:36px; height:36px; border-radius:8px; display:flex; align-items:center; justify-content:center;}
+  .close-btn svg{width:16px; height:16px;}
+  .reader-frame{flex:1; position:relative; margin:14px; border-radius:12px; overflow:hidden; background:#000;}
+  #video{width:100%; height:100%; object-fit:cover; display:block;}
+  .reader-frame .scanline{--sweep-h:100%;}
+  .guide-box{position:absolute; left:8%; right:8%; top:22%; bottom:22%; border:2px dashed rgba(57,255,136,0.55); border-radius:10px; pointer-events:none; z-index:1;}
+  .scan-hint{color:var(--muted); text-align:center; font-size:12px; padding:0 16px 10px; font-family:var(--font-mono);}
+  .shutter-row{display:flex; align-items:center; justify-content:center; padding:4px 0 24px;}
+  .shutter{width:72px; height:72px; border-radius:50%; border:4px solid var(--white); background:var(--scan); box-shadow:0 0 0 4px rgba(255,59,48,0.25);}
+  .shutter:active{transform:scale(.94);}
+
+  /* analyzing */
+  .busy{position:fixed; inset:0; background:rgba(5,8,7,0.85); z-index:140; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px;}
+  .busy.hidden{display:none;}
+  .spinner{width:44px; height:44px; border-radius:50%; border:3px solid var(--border); border-top-color:var(--data); animation:spin .9s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .busy .msg{font-family:var(--font-mono); color:var(--data); font-size:13px; letter-spacing:.06em;}
+
+  /* result sheet */
+  .sheet-backdrop{position:fixed; inset:0; background:rgba(5,8,7,0.7); z-index:150; display:flex; align-items:flex-end; justify-content:center;}
+  .sheet-backdrop.hidden{display:none;}
+  .sheet{background:var(--surface); width:100%; max-width:480px; border-radius:18px 18px 0 0; padding:18px 18px 24px; border-top:1px solid var(--border); max-height:94vh; overflow-y:auto;}
+  .sheet-handle{width:36px; height:4px; background:var(--border); border-radius:2px; margin:0 auto 14px;}
+  .led-panel{background:#05100B; border-radius:10px; padding:12px 14px; margin-bottom:14px; position:relative; border:1px solid var(--border-soft); display:flex; gap:12px; align-items:flex-start;}
+  .led-panel img{width:84px; height:84px; object-fit:cover; border-radius:6px; border:1px solid var(--border); flex-shrink:0;}
+  .led-panel .led-body{flex:1; min-width:0;}
+  .led-panel .led-label{font-family:var(--font-mono); color:var(--muted); font-size:10px; letter-spacing:.18em; margin-bottom:6px;}
+  .led-panel .led-note{font-family:var(--font-mono); color:var(--amber); font-size:10.5px; line-height:1.5;}
+  .store-tag{display:inline-block; margin-top:8px; background:var(--data-dim); color:var(--data); font-family:var(--font-mono); font-size:10.5px; font-weight:700; padding:3px 9px; border-radius:5px;}
+  .sfield{margin-bottom:12px;}
+  .sfield label{display:block; font-family:var(--font-mono); font-size:10px; letter-spacing:.12em; color:var(--muted); margin-bottom:5px; text-transform:uppercase;}
+  .sfield input, .sfield select{width:100%; background:var(--surface-2); border:1px solid var(--border); border-radius:8px; color:var(--white); padding:11px 12px; font-size:15px;}
+  .sfield input:focus, .sfield select:focus{outline:none; border-color:var(--data);}
+  .sfield input.num{font-family:var(--font-mono); font-weight:700; color:var(--data); font-size:18px;}
+  .sfield .with-unit{display:flex; align-items:center; gap:8px;}
+  .sfield .with-unit span{font-family:var(--font-mono); color:var(--muted); font-size:13px; flex-shrink:0;}
+  .two-col{display:flex; gap:10px;}
+  .two-col > *{flex:1; min-width:0;}
+  .qty-row{display:flex; align-items:center; justify-content:center; gap:16px; margin:6px 0 8px;}
+  .qty-hint{text-align:center; font-family:var(--font-mono); font-size:10.5px; color:var(--muted-dim); margin:0 0 6px;}
+  .amount-line{text-align:center; font-family:var(--font-mono); font-size:13px; color:var(--muted); margin:0 0 16px;}
+  .amount-line b{color:var(--amber); font-size:16px;}
+  .qty-btn{width:52px; height:52px; border-radius:10px; border:1px solid var(--border); background:var(--surface-2); color:var(--data); font-size:24px; font-weight:700; display:flex; align-items:center; justify-content:center;}
+  .qty-btn:active{background:var(--data-dim); border-color:var(--data);}
+  #qtyInput{width:92px; text-align:center; font-family:var(--font-mono); font-size:30px; font-weight:700; border:1px solid var(--border); border-radius:10px; padding:8px 4px; color:var(--amber); background:var(--surface-2);}
+  .sheet-actions{display:flex; gap:10px;}
+  .btn{flex:1; border:none; border-radius:10px; padding:15px; font-weight:700; font-size:14.5px; font-family:var(--font-display);}
+  .btn-primary{background:var(--scan); color:var(--white);}
+  .btn-primary:active{background:#D9291F;}
+  .btn-ghost{background:var(--surface-2); color:var(--muted); border:1px solid var(--border);}
+
+  /* settings */
+  .modal-backdrop{position:fixed; inset:0; background:rgba(5,8,7,0.7); z-index:200; display:flex; align-items:center; justify-content:center; padding:16px;}
+  .modal-backdrop.hidden{display:none;}
+  .modal{background:var(--surface); width:100%; max-width:440px; border-radius:14px; padding:20px; max-height:88vh; overflow-y:auto; border:1px solid var(--border);}
+  .modal h2{margin:0 0 4px; font-size:16px; color:var(--white);}
+  .modal .desc{font-size:12px; color:var(--muted); margin-bottom:16px; line-height:1.6;}
+  .field{margin-bottom:16px;}
+  .field label{font-family:var(--font-mono); font-size:10.5px; letter-spacing:.08em; text-transform:uppercase; font-weight:600; display:block; margin-bottom:6px; color:var(--muted);}
+  .field input[type=url], .field textarea{width:100%; border:1px solid var(--border); border-radius:8px; padding:11px 12px; font-size:13.5px; background:var(--surface-2); color:var(--ink);}
+  .field input:focus, .field textarea:focus{outline:none; border-color:var(--data); box-shadow:0 0 0 3px var(--data-dim);}
+  .field textarea{min-height:130px; resize:vertical; font-family:var(--font-mono); font-size:12.5px; line-height:1.7;}
+  .field .hint{font-size:10.5px; color:var(--muted-dim); margin-top:5px;}
+  .setup-steps{background:var(--surface-2); border-radius:10px; padding:12px 14px; margin-bottom:16px; border:1px solid var(--border);}
+  .setup-steps ol{margin:0; padding-left:18px; font-size:12px; line-height:1.9; color:var(--muted);}
+  .reveal-btn{width:100%; background:var(--surface-2); border:1px dashed var(--border); border-radius:8px; padding:10px; font-size:12px; font-weight:600; color:var(--data); margin-bottom:8px; font-family:var(--font-mono);}
+  #gasCode{display:none; white-space:pre; overflow-x:auto; background:#05100B; color:var(--data); font-family:var(--font-mono); font-size:10.5px; line-height:1.6; border-radius:8px; padding:12px; margin-bottom:8px; border:1px solid var(--border-soft);}
+  .copy-btn{width:100%; background:var(--surface-2); color:var(--white); border:1px solid var(--border); border-radius:8px; padding:10px; font-size:12px; font-weight:600; margin-bottom:16px; font-family:var(--font-mono);}
+  .modal-close{width:100%; background:var(--data); color:#052015; border:none; border-radius:10px; padding:13px; font-weight:700; font-size:14px; font-family:var(--font-display);}
+
+  #toast{
+    position:fixed; left:50%; bottom:24px; transform:translateX(-50%) translateY(20px);
+    background:var(--surface); color:var(--ink); padding:12px 18px; border-radius:10px; font-size:13px;
+    opacity:0; pointer-events:none; transition:all .25s ease; z-index:300; font-weight:500;
+    max-width:88%; text-align:center; border:1px solid var(--data); font-family:var(--font-mono);
+  }
+  #toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+  #toast.error{border-color:var(--scan); color:var(--scan);}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-row">
+    <div class="brand">
+      <span class="eyebrow" data-i18n="eyebrowTerminal">LABEL SCAN TERMINAL</span>
+      <h1 data-i18n="appTitle">廃棄ロス管理(ラベル読取)</h1>
+    </div>
+    <div class="lang-switch" id="langSwitch">
+      <button type="button" data-lang="ja">JA</button>
+      <button type="button" data-lang="en">EN</button>
+      <button type="button" data-lang="vi">VI</button>
+    </div>
+    <button class="icon-btn" id="openSettings" aria-label="設定">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.650 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.830l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+  </div>
+  <div class="store-row">
+    <label data-i18n="storeLabel">STORE / 店舗</label>
+    <select id="storeSelect"></select>
+  </div>
+</header>
+
+<main>
+  <div class="stats">
+    <div class="stat-card cf-wrap">
+      <i class="cf cf-tl"></i><i class="cf cf-tr"></i><i class="cf cf-bl"></i><i class="cf cf-br"></i>
+      <div class="eyebrow" data-i18n="statTodayEyebrow">TODAY</div>
+      <div class="num" id="todayCount">0</div>
+      <div class="label" data-i18n="statTodayLabel">本日の記録件数</div>
+    </div>
+    <div class="stat-card cf-wrap">
+      <i class="cf cf-tl"></i><i class="cf cf-tr"></i><i class="cf cf-bl"></i><i class="cf cf-br"></i>
+      <div class="eyebrow" data-i18n="statAmountEyebrow">LOSS</div>
+      <div class="num" id="todayAmount">¥0</div>
+      <div class="label" data-i18n="statAmountLabel">本日の廃棄額(税抜)</div>
+    </div>
+    <div class="stat-card pending cf-wrap" id="pendingCard" style="display:none;">
+      <i class="cf cf-tl"></i><i class="cf cf-tr"></i><i class="cf cf-bl"></i><i class="cf cf-br"></i>
+      <div class="eyebrow" data-i18n="statPendingEyebrow">PENDING</div>
+      <div class="num" id="pendingCount">0</div>
+      <div class="label" data-i18n="statPendingLabel">未送信</div>
+      <button id="retryBtn" data-i18n="retryBtn">再送信する</button>
+    </div>
+  </div>
+
+  <div style="margin-top:18px;">
+    <div class="mode-switch" id="modeSwitch">
+      <button type="button" data-mode="label"><span data-i18n="modeLabel">ラベル読取</span><small data-i18n="modeLabelSub">インストア / AI読取</small></button>
+      <button type="button" data-mode="jan"><span data-i18n="modeJan">JANスキャン</span><small data-i18n="modeJanSub">メーカーJAN / AI不使用</small></button>
+    </div>
+    <button class="scan-launch cf-wrap cf-scan" id="startScanBtn">
+      <i class="cf cf-tl"></i><i class="cf cf-tr"></i><i class="cf cf-bl"></i><i class="cf cf-br"></i>
+      <div class="scanline" style="--sweep-h:150px;"></div>
+      <span class="icon-wrap">
+        <svg class="only-label" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        <svg class="only-jan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+      </span>
+      <span class="title only-label" data-i18n="scanTitle">ラベルを撮影</span>
+      <span class="title only-jan" data-i18n="scanTitleJan">JANをスキャン</span>
+      <span class="sub" data-i18n="scanSub">TAP TO ACTIVATE CAMERA</span>
+    </button>
+    <div class="alt-row">
+      <button class="alt-btn only-label" id="pickPhotoBtn" data-i18n="pickPhotoBtn">写真から読み取る</button>
+      <button class="alt-btn" id="manualBtn" data-i18n="manualBtn">手入力する</button>
+    </div>
+    <input type="file" id="fileInput" accept="image/*" capture="environment" style="display:none;">
+  </div>
+
+  <section class="log">
+    <h2 data-i18n="logHeader">RECENT LOGS / 最近の記録</h2>
+    <div id="logList"></div>
+  </section>
+</main>
+
+<!-- Camera overlay -->
+<div class="overlay hidden" id="scanOverlay">
+  <div class="overlay-top">
+    <h3 data-i18n="scanningTitle">◉ CAMERA</h3>
+    <button class="close-btn" id="closeScanBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </div>
+  <div class="reader-frame cf-wrap cf-scan">
+    <i class="cf cf-tl"></i><i class="cf cf-tr"></i><i class="cf cf-bl"></i><i class="cf cf-br"></i>
+    <video id="video" class="only-label" playsinline autoplay muted></video>
+    <div class="guide-box only-label"></div>
+    <div id="reader" class="only-jan"></div>
+    <div class="scanline only-jan"></div>
+  </div>
+  <div class="scan-hint only-label" data-i18n="scanHint">ラベル全体が枠に収まるように撮影してください</div>
+  <div class="scan-hint only-jan" data-i18n="scanHintJan">枠内にバーコードを合わせてください</div>
+  <div class="shutter-row only-label"><button class="shutter" id="shutterBtn" aria-label="撮影"></button></div>
+</div>
+
+<!-- Analyzing -->
+<div class="busy hidden" id="busy">
+  <div class="spinner"></div>
+  <div class="msg" data-i18n="analyzing">ラベルを解析中…</div>
+</div>
+
+<!-- Result sheet -->
+<div class="sheet-backdrop hidden" id="resultSheet">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="led-panel cf-wrap">
+      <i class="cf cf-tl"></i><i class="cf cf-tr"></i><i class="cf cf-bl"></i><i class="cf cf-br"></i>
+      <img id="thumb" alt="" style="display:none;">
+      <div class="led-body">
+        <div class="led-label" data-i18n="ledLabel">READ RESULT — 内容を確認・修正してください</div>
+        <div class="led-note" id="readNote"></div>
+        <span class="store-tag" id="sheetStoreTag">-</span>
+      </div>
+    </div>
+
+    <div class="sfield only-jan">
+      <label data-i18n="janLabel">JANコード</label>
+      <input type="text" inputmode="numeric" class="num" id="janInput">
+    </div>
+    <div class="sfield">
+      <label class="only-label" data-i18n="nameLabel">商品名</label>
+      <label class="only-jan" data-i18n="nameLabelOpt">商品名(任意)</label>
+      <input type="text" id="nameInput">
+    </div>
+    <div class="sfield">
+      <label class="only-label" data-i18n="priceLabel">税抜価格</label>
+      <label class="only-jan" data-i18n="priceLabelOpt">税抜価格(任意)</label>
+      <div class="with-unit"><input type="number" inputmode="numeric" class="num" id="priceInput"><span>円</span></div>
+    </div>
+    <div class="two-col only-label">
+      <div class="sfield">
+        <label data-i18n="unitPriceLabel">グラム単価(任意)</label>
+        <div class="with-unit"><input type="number" inputmode="decimal" class="num" id="unitPriceInput"><span>円</span></div>
+      </div>
+      <div class="sfield">
+        <label data-i18n="unitBasisLabel">単価の基準</label>
+        <select id="unitBasisSelect">
+          <option value="100g">/ 100g</option>
+          <option value="10g">/ 10g</option>
+          <option value="1g">/ 1g</option>
+          <option value="1kg">/ 1kg</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="qty-row">
+      <button class="qty-btn" id="qtyMinus">−</button>
+      <input type="number" id="qtyInput" value="1" inputmode="numeric">
+      <button class="qty-btn" id="qtyPlus">＋</button>
+    </div>
+    <div class="qty-hint" data-i18n="qtyHint">数え過ぎた場合はマイナス値で訂正できます</div>
+    <div class="amount-line"><span data-i18n="amountLabel">廃棄額(税抜)</span>: <b id="amountPreview">¥0</b></div>
+
+    <div class="sheet-actions">
+      <button class="btn btn-ghost" id="rescanBtn" data-i18n="rescanBtn">撮り直す</button>
+      <button class="btn btn-primary" id="submitBtn" data-i18n="submitBtnLabel">送信する</button>
+    </div>
+  </div>
+</div>
+
+<!-- Settings -->
+<div class="modal-backdrop hidden" id="settingsModal">
+  <div class="modal">
+    <h2 data-i18n="settingsTitle">設定 / SETTINGS</h2>
+    <div class="desc" data-i18n="settingsDesc"></div>
+    <div class="field" style="margin-bottom:10px;">
+      <label style="margin-bottom:2px;" data-i18n="currentDestLabel">現在の送信先</label>
+      <div id="gasSourceStatus" style="font-size:12px; color:var(--muted); font-family:var(--font-mono); word-break:break-all;"></div>
+    </div>
+    <div class="setup-steps">
+      <ol>
+        <li data-i18n="setupStep1"></li>
+        <li data-i18n="setupStep2"></li>
+        <li data-i18n="setupStep3"></li>
+        <li data-i18n="setupStep4"></li>
+        <li data-i18n="setupStep5"></li>
+        <li data-i18n="setupStep6"></li>
+      </ol>
+    </div>
+    <button class="reveal-btn" id="revealGas" data-i18n="revealGasBtn"></button>
+    <pre id="gasCode"></pre>
+    <button class="copy-btn" id="copyGas" data-i18n="copyGasBtn"></button>
+    <div class="field">
+      <label data-i18n="gasUrlLabel"></label>
+      <input type="url" id="gasUrlInput" placeholder="https://script.google.com/macros/s/.../exec">
+      <div class="hint" data-i18n="gasUrlHint"></div>
+    </div>
+    <button class="reveal-btn" id="resetGasUrl" style="margin-bottom:8px;" data-i18n="resetGasUrlBtn"></button>
+    <button class="reveal-btn" id="pingBtn" style="margin-bottom:16px;" data-i18n="pingBtn"></button>
+    <div class="field">
+      <label data-i18n="tokenLabel"></label>
+      <input type="text" id="tokenInput" autocomplete="off" style="width:100%; border:1px solid var(--border); border-radius:8px; padding:11px 12px; font-size:13.5px; background:var(--surface-2); color:var(--ink); font-family:var(--font-mono);">
+      <div class="hint" data-i18n="tokenHint"></div>
+    </div>
+    <div class="field">
+      <label data-i18n="storeListLabel"></label>
+      <textarea id="storeListInput"></textarea>
+      <div class="hint" data-i18n="storeListHint"></div>
+    </div>
+    <button class="modal-close" id="saveSettings" data-i18n="saveSettingsBtn"></button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- ツールごとの設定はすべて config.js にあります(このファイルは編集不要) -->
+<script src="config.js"></script>
+<script>
+const CFG = window.APP_CONFIG || {};
+const DEFAULT_GAS_URL = CFG.gasUrl || "";
+const DEFAULT_APP_TOKEN = CFG.appToken || "";
+const SEND_TIMEOUT_MS = 20000;   // 記録送信のタイムアウト
+const OCR_TIMEOUT_MS  = 45000;   // ラベル解析のタイムアウト
+
+const DEFAULT_STORES = (Array.isArray(CFG.stores) && CFG.stores.length) ? CFG.stores : "ABCDEFGHIJKLMNOPQRSTUVW".split('').map(c => c + '店');
+// JANコード版と同じ端末で使っても混ざらないよう、保存キーは別にしています
+// 同じGitHub Pages上の別ツールとデータが混ざらないよう、保存キーにツールIDを付ける
+const LS_P = CFG.storagePrefix || 'haikiL';
+const LS_KEYS = { gasUrl:LS_P+'_gas_url', stores:LS_P+'_stores', selectedStore:LS_P+'_selected_store', logs:LS_P+'_logs', queue:LS_P+'_queue', lang:LS_P+'_lang', mode:LS_P+'_mode', token:LS_P+'_token' };
+const ENABLED_MODES = (Array.isArray(CFG.modes) && CFG.modes.length) ? CFG.modes.filter(m => m === 'label' || m === 'jan') : ['label','jan'];
+const MAX_IMAGE_SIDE = 1600;   // 送信前に縮小する長辺(px)
+const TAX_RATE = (typeof CFG.taxRate === 'number') ? CFG.taxRate : 0.08;         // 税込表示しかない場合の逆算用(食品の軽減税率)
+
+/* ============================================================
+   多言語 (日本語 / English / Tiếng Việt)
+============================================================ */
+const translations = {
+  ja: {
+    setupStep6:"(推奨)スクリプト プロパティに APP_TOKEN(好きな合言葉)を追加し、下の「合言葉」にも同じ文字を入力。合言葉が一致しない送信は拒否されます",
+    tokenLabel:"合言葉(APP_TOKEN)", tokenHint:"この端末だけに保存されます。空欄ならコードの既定値を使います",
+    unauthorized:"合言葉が違うため拒否されました。⚙設定を確認してください(記録は未送信に保存済み)",
+    serverError:m=>`スプレッドシート側でエラー: ${m}(記録は未送信に保存済み)`,
+    pingBtn:"> 接続テスト", pingOk:"接続OK ✓(AI読取も利用可)", pingOkNoAi:"接続OK。ただしGEMINI_API_KEYが未設定のためラベル読取は使えません", pingFail:"接続できません。URLとデプロイ設定(アクセス:全員)を確認してください",
+    modeLabel:"ラベル読取", modeLabelSub:"インストア / AI読取", modeJan:"JANスキャン", modeJanSub:"メーカーJAN / AI不使用",
+    scanTitleJan:"JANをスキャン", scanHintJan:"枠内にバーコードを合わせてください",
+    janLabel:"JANコード", nameLabelOpt:"商品名(任意)", priceLabelOpt:"税抜価格(任意)",
+    janNote:"AIは使いません。売価は空欄のままでも、スプレッドシート側でJANから補完できます",
+    instoreNote:"2始まりのインストアコードです。売価を記録するには「ラベル読取」がおすすめです",
+    invalidCode:"数字以外を検出しました。再スキャンしてください", janRequired:"JANコードを入力してください",
+    eyebrowTerminal:"LABEL SCAN TERMINAL", appTitle:"廃棄ロス管理(ラベル読取)", storeLabel:"STORE / 店舗",
+    statTodayEyebrow:"TODAY", statTodayLabel:"本日の記録件数",
+    statAmountEyebrow:"LOSS", statAmountLabel:"本日の廃棄額(税抜)",
+    statPendingEyebrow:"PENDING", statPendingLabel:"未送信", retryBtn:"再送信する",
+    scanTitle:"ラベルを撮影", scanSub:"TAP TO ACTIVATE CAMERA",
+    pickPhotoBtn:"写真から読み取る", manualBtn:"手入力する",
+    logHeader:"RECENT LOGS / 最近の記録", logEmpty:"NO RECORDS YET — まだ記録がありません",
+    scanningTitle:"◉ CAMERA", scanHint:"ラベル全体が枠に収まるように撮影してください",
+    analyzing:"ラベルを解析中…",
+    ledLabel:"READ RESULT — 内容を確認・修正してください",
+    nameLabel:"商品名", priceLabel:"税抜価格", unitPriceLabel:"グラム単価(任意)", unitBasisLabel:"単価の基準",
+    amountLabel:"廃棄額(税抜)",
+    rescanBtn:"撮り直す", submitBtnLabel:"送信する",
+    qtyHint:"数え過ぎた場合はマイナス値で訂正できます",
+    noteManual:"手入力モード", noteInTaxOnly:p=>`税込 ¥${p} のみ記載 → 8%で税抜を逆算しました。要確認`,
+    noteInTax:p=>`ラベル税込: ¥${p}`, noteWeight:w=>`内容量: ${w}g`, noteDiscount:p=>`値引後価格 ¥${p} の記載あり(元値を入力しています)`,
+    noteNothing:"読み取れませんでした。手入力してください",
+    settingsTitle:"設定 / SETTINGS",
+    settingsDesc:"スプレッドシート送信先と店舗リストを設定します。ラベルの読み取りはApps Script経由でGoogleのGemini APIを使います(APIキーはApps Script側に保存するため、このHTMLには含まれません)。",
+    currentDestLabel:"現在の送信先",
+    setupStep1:"Googleスプレッドシートを新規作成し、「拡張機能」→「Apps Script」を開いて下のコードを貼り付け",
+    setupStep2:"Google AI Studio (aistudio.google.com) でGemini APIキーを発行",
+    setupStep3:"Apps Scriptの「プロジェクトの設定」→「スクリプト プロパティ」に GEMINI_API_KEY という名前でAPIキーを追加",
+    setupStep4:"「デプロイ」→「新しいデプロイ」→種類「ウェブアプリ」、実行ユーザー「自分」、アクセス「全員」で公開(初回は権限の承認が必要)",
+    setupStep5:"発行された /exec のURLを下の欄に貼り付けて保存(またはコード先頭の DEFAULT_GAS_URL に記入)",
+    revealGasBtn:"> Apps Script コードを見る / コピー", copyGasBtn:"コードをコピー",
+    gasUrlLabel:"送信先URL(GAS /exec URL)", gasUrlHint:"この端末だけの設定として保存されます(コードの既定値より優先)",
+    resetGasUrlBtn:"この端末の個別設定を解除して既定値に戻す",
+    storeListLabel:"店舗リスト(1行に1店舗)", storeListHint:"ここを編集すると店舗プルダウンに反映されます",
+    saveSettingsBtn:"保存して閉じる",
+    cameraError:"カメラを起動できませんでした。「写真から読み取る」をお試しください",
+    ocrFailed:"読み取りに失敗しました。手入力で続行できます",
+    ocrOffline:"オフラインのため読み取りできません。手入力で続行できます",
+    noDestination:"送信先が未設定です。設定から登録してください",
+    sentOk:"送信しました ✓", sendFailed:"通信に失敗しました。後で再送信できます",
+    resendFailed:"再送信に失敗しました", restoredDefault:"既定の送信先に戻しました",
+    settingsSaved:"設定を保存しました", copied:"コピーしました", pendingTimeLabel:"未送信",
+    qtyZeroWarning:"数量が0です。1以上かマイナスの値を入力してください",
+    nameRequired:"商品名を入力してください", priceRequired:"税抜価格を入力してください",
+    gasStatusDeviceOverride:"🔧 この端末専用の設定を使用中", gasStatusDefault:"✅ コードに埋め込まれた既定の送信先を使用中",
+    gasStatusNone:"⚠ 未設定です。送信先URLを入力してください",
+    resentCount:n=>`${n}件を再送信しました`,
+  },
+  en: {
+    setupStep6:"(Recommended) Add APP_TOKEN (any passphrase) to Script Properties and enter the same text in \"Passphrase\" below. Requests without it are rejected",
+    tokenLabel:"Passphrase (APP_TOKEN)", tokenHint:"Saved only on this device. If blank, the default in the code is used",
+    unauthorized:"Rejected: wrong passphrase. Check Settings (record saved as pending)",
+    serverError:m=>`Spreadsheet error: ${m} (record saved as pending)`,
+    pingBtn:"> Connection test", pingOk:"Connected ✓ (AI reading available)", pingOkNoAi:"Connected, but GEMINI_API_KEY is not set, so label reading is unavailable", pingFail:"Can't connect. Check the URL and deployment (access: Anyone)",
+    modeLabel:"Label read", modeLabelSub:"In-store / AI", modeJan:"JAN scan", modeJanSub:"Maker JAN / no AI",
+    scanTitleJan:"Scan JAN", scanHintJan:"Align the barcode inside the frame",
+    janLabel:"JAN code", nameLabelOpt:"Product name (optional)", priceLabelOpt:"Price excl. tax (optional)",
+    janNote:"No AI used. Price can be left blank and filled from the JAN in the spreadsheet",
+    instoreNote:"This is an in-store code (starts with 2). Use \"Label read\" to record the price",
+    invalidCode:"Non-numeric code detected. Please rescan.", janRequired:"Please enter a JAN code",
+    eyebrowTerminal:"LABEL SCAN TERMINAL", appTitle:"Waste Loss (Label Reader)", storeLabel:"STORE",
+    statTodayEyebrow:"TODAY", statTodayLabel:"Records today",
+    statAmountEyebrow:"LOSS", statAmountLabel:"Loss today (excl. tax)",
+    statPendingEyebrow:"PENDING", statPendingLabel:"Not yet sent", retryBtn:"Resend",
+    scanTitle:"Photograph Label", scanSub:"TAP TO ACTIVATE CAMERA",
+    pickPhotoBtn:"Read from photo", manualBtn:"Enter manually",
+    logHeader:"RECENT LOGS", logEmpty:"NO RECORDS YET",
+    scanningTitle:"◉ CAMERA", scanHint:"Fit the whole label inside the frame",
+    analyzing:"Reading label…",
+    ledLabel:"READ RESULT — check and correct",
+    nameLabel:"Product name", priceLabel:"Price (excl. tax)", unitPriceLabel:"Unit price (optional)", unitBasisLabel:"Per",
+    amountLabel:"Loss (excl. tax)",
+    rescanBtn:"Retake", submitBtnLabel:"Submit",
+    qtyHint:"Enter a negative number to correct an overcount",
+    noteManual:"Manual entry", noteInTaxOnly:p=>`Only tax-incl. ¥${p} found → back-calculated at 8%. Please check`,
+    noteInTax:p=>`Label tax-incl.: ¥${p}`, noteWeight:w=>`Net weight: ${w}g`, noteDiscount:p=>`Discounted price ¥${p} found (original price entered)`,
+    noteNothing:"Couldn't read the label. Please enter manually",
+    settingsTitle:"SETTINGS",
+    settingsDesc:"Set the destination spreadsheet and store list. Labels are read via Apps Script using Google's Gemini API (the API key is stored in Apps Script, not in this HTML).",
+    currentDestLabel:"Current destination",
+    setupStep1:"Create a Google Spreadsheet, open Extensions → Apps Script and paste the code below",
+    setupStep2:"Create a Gemini API key at Google AI Studio (aistudio.google.com)",
+    setupStep3:"In Apps Script, Project Settings → Script Properties, add the key as GEMINI_API_KEY",
+    setupStep4:"Deploy → New deployment → Web app, execute as \"Me\", access \"Anyone\" (authorize on first run)",
+    setupStep5:"Paste the /exec URL below and save (or put it in DEFAULT_GAS_URL in the code)",
+    revealGasBtn:"> View / copy Apps Script code", copyGasBtn:"Copy code",
+    gasUrlLabel:"Destination URL (GAS /exec URL)", gasUrlHint:"Saved only on this device (overrides the default in the code)",
+    resetGasUrlBtn:"Clear this device's override and use the default",
+    storeListLabel:"Store list (one per line)", storeListHint:"Edit this to update the store dropdown",
+    saveSettingsBtn:"Save & Close",
+    cameraError:"Couldn't start the camera. Try \"Read from photo\".",
+    ocrFailed:"Reading failed. You can continue manually.",
+    ocrOffline:"Offline — can't read labels. You can continue manually.",
+    noDestination:"No destination set. Please set one in Settings.",
+    sentOk:"Sent ✓", sendFailed:"Connection failed. You can resend it later.",
+    resendFailed:"Resend failed", restoredDefault:"Restored the default destination",
+    settingsSaved:"Settings saved", copied:"Copied", pendingTimeLabel:"Pending",
+    qtyZeroWarning:"Quantity is 0. Enter a positive or negative number.",
+    nameRequired:"Please enter a product name", priceRequired:"Please enter the price",
+    gasStatusDeviceOverride:"🔧 Using this device's own setting", gasStatusDefault:"✅ Using the default destination embedded in the code",
+    gasStatusNone:"⚠ Not set. Please enter a destination URL.",
+    resentCount:n=>`Resent ${n} item${n===1?'':'s'}`,
+  },
+  vi: {
+    setupStep6:"(Khuyến nghị) Thêm APP_TOKEN (mật khẩu tùy ý) vào Thuộc tính tập lệnh và nhập cùng chuỗi vào ô \"Mật khẩu\" bên dưới. Yêu cầu sai sẽ bị từ chối",
+    tokenLabel:"Mật khẩu (APP_TOKEN)", tokenHint:"Chỉ lưu trên thiết bị này. Để trống sẽ dùng giá trị mặc định trong mã",
+    unauthorized:"Bị từ chối do sai mật khẩu. Hãy kiểm tra Cài đặt (đã lưu vào mục chưa gửi)",
+    serverError:m=>`Lỗi bảng tính: ${m} (đã lưu vào mục chưa gửi)`,
+    pingBtn:"> Kiểm tra kết nối", pingOk:"Kết nối OK ✓ (có thể đọc bằng AI)", pingOkNoAi:"Kết nối OK, nhưng chưa đặt GEMINI_API_KEY nên không đọc nhãn được", pingFail:"Không kết nối được. Kiểm tra URL và cài đặt triển khai (truy cập: Bất kỳ ai)",
+    modeLabel:"Đọc nhãn", modeLabelSub:"Mã nội bộ / AI", modeJan:"Quét JAN", modeJanSub:"JAN nhà SX / không AI",
+    scanTitleJan:"Quét JAN", scanHintJan:"Đưa mã vạch vào trong khung hình",
+    janLabel:"Mã JAN", nameLabelOpt:"Tên sản phẩm (tùy chọn)", priceLabelOpt:"Giá chưa thuế (tùy chọn)",
+    janNote:"Không dùng AI. Có thể để trống giá, sẽ bổ sung từ JAN trong bảng tính",
+    instoreNote:"Đây là mã nội bộ (bắt đầu bằng 2). Nên dùng \"Đọc nhãn\" để ghi giá",
+    invalidCode:"Phát hiện mã không phải số. Vui lòng quét lại.", janRequired:"Vui lòng nhập mã JAN",
+    eyebrowTerminal:"LABEL SCAN TERMINAL", appTitle:"Quản Lý Hao Hụt (Đọc Nhãn)", storeLabel:"CỬA HÀNG",
+    statTodayEyebrow:"HÔM NAY", statTodayLabel:"Số lượt ghi hôm nay",
+    statAmountEyebrow:"HAO HỤT", statAmountLabel:"Giá trị hủy hôm nay (chưa thuế)",
+    statPendingEyebrow:"CHƯA GỬI", statPendingLabel:"Chưa gửi", retryBtn:"Gửi lại",
+    scanTitle:"Chụp Nhãn", scanSub:"CHẠM ĐỂ BẬT CAMERA",
+    pickPhotoBtn:"Đọc từ ảnh", manualBtn:"Nhập tay",
+    logHeader:"NHẬT KÝ GẦN ĐÂY", logEmpty:"CHƯA CÓ DỮ LIỆU",
+    scanningTitle:"◉ CAMERA", scanHint:"Đặt toàn bộ nhãn vào trong khung",
+    analyzing:"Đang đọc nhãn…",
+    ledLabel:"KẾT QUẢ — hãy kiểm tra và sửa",
+    nameLabel:"Tên sản phẩm", priceLabel:"Giá chưa thuế", unitPriceLabel:"Đơn giá theo gram (tùy chọn)", unitBasisLabel:"Trên",
+    amountLabel:"Giá trị hủy (chưa thuế)",
+    rescanBtn:"Chụp lại", submitBtnLabel:"Gửi",
+    qtyHint:"Nhập số âm để sửa khi đếm dư",
+    noteManual:"Nhập tay", noteInTaxOnly:p=>`Chỉ có giá đã thuế ¥${p} → đã tính ngược với 8%. Hãy kiểm tra`,
+    noteInTax:p=>`Giá đã thuế trên nhãn: ¥${p}`, noteWeight:w=>`Khối lượng: ${w}g`, noteDiscount:p=>`Có giá giảm ¥${p} (đã nhập giá gốc)`,
+    noteNothing:"Không đọc được nhãn. Vui lòng nhập tay",
+    settingsTitle:"CÀI ĐẶT",
+    settingsDesc:"Thiết lập bảng tính đích và danh sách cửa hàng. Nhãn được đọc qua Apps Script bằng Gemini API của Google (khóa API lưu trong Apps Script, không nằm trong HTML này).",
+    currentDestLabel:"Đích hiện tại",
+    setupStep1:"Tạo Google Trang tính, mở Tiện ích mở rộng → Apps Script và dán mã bên dưới",
+    setupStep2:"Tạo khóa Gemini API tại Google AI Studio (aistudio.google.com)",
+    setupStep3:"Trong Apps Script, Cài đặt dự án → Thuộc tính tập lệnh, thêm khóa với tên GEMINI_API_KEY",
+    setupStep4:"Triển khai → Triển khai mới → Ứng dụng web, thực thi \"Tôi\", truy cập \"Bất kỳ ai\" (cấp quyền lần đầu)",
+    setupStep5:"Dán URL /exec vào ô bên dưới rồi lưu (hoặc điền vào DEFAULT_GAS_URL trong mã)",
+    revealGasBtn:"> Xem / sao chép mã Apps Script", copyGasBtn:"Sao chép mã",
+    gasUrlLabel:"URL đích (GAS /exec URL)", gasUrlHint:"Chỉ lưu trên thiết bị này (ưu tiên hơn giá trị mặc định)",
+    resetGasUrlBtn:"Xóa cài đặt riêng của thiết bị này và dùng mặc định",
+    storeListLabel:"Danh sách cửa hàng (mỗi dòng một cửa hàng)", storeListHint:"Chỉnh sửa ở đây sẽ cập nhật danh sách chọn cửa hàng",
+    saveSettingsBtn:"Lưu & Đóng",
+    cameraError:"Không thể bật camera. Hãy thử \"Đọc từ ảnh\".",
+    ocrFailed:"Đọc thất bại. Bạn có thể nhập tay.",
+    ocrOffline:"Đang ngoại tuyến, không thể đọc nhãn. Bạn có thể nhập tay.",
+    noDestination:"Chưa thiết lập đích. Vui lòng thiết lập trong Cài đặt.",
+    sentOk:"Đã gửi ✓", sendFailed:"Kết nối thất bại. Bạn có thể gửi lại sau.",
+    resendFailed:"Gửi lại thất bại", restoredDefault:"Đã khôi phục đích mặc định",
+    settingsSaved:"Đã lưu cài đặt", copied:"Đã sao chép", pendingTimeLabel:"Chưa gửi",
+    qtyZeroWarning:"Số lượng là 0. Vui lòng nhập số dương hoặc âm.",
+    nameRequired:"Vui lòng nhập tên sản phẩm", priceRequired:"Vui lòng nhập giá",
+    gasStatusDeviceOverride:"🔧 Đang dùng cài đặt riêng của thiết bị này", gasStatusDefault:"✅ Đang dùng đích mặc định trong mã",
+    gasStatusNone:"⚠ Chưa thiết lập. Vui lòng nhập URL đích.",
+    resentCount:n=>`Đã gửi lại ${n} mục`,
+  },
+};
+
+let lang = localStorage.getItem(LS_KEYS.lang) || 'ja';
+function t(key, arg){
+  if (key === 'appTitle' && CFG.appTitle){
+    if (typeof CFG.appTitle === 'string') return CFG.appTitle;
+    if (CFG.appTitle[lang] || CFG.appTitle.ja) return CFG.appTitle[lang] || CFG.appTitle.ja;
+  }
+  const dict = translations[lang] || translations.ja;
+  const val = dict[key] ?? translations.ja[key] ?? key;
+  return typeof val === 'function' ? val(arg) : val;
+}
+
+/* ============================================================
+   Apps Script コード(スプレッドシート側に貼り付ける)
+============================================================ */
+const GAS_CODE = String.raw`// ===== 廃棄ロス管理(ラベル読取版) Apps Script =====
+// スクリプト プロパティに GEMINI_API_KEY を設定してください。
+// JANスキャンの記録はGeminiを呼ばずにそのまま書き込みます(トークン消費なし)。
+// (推奨)スクリプト プロパティに APP_TOKEN を設定すると、合言葉が一致する送信だけ受け付けます。
+var SHEET_NAME = '廃棄記録_ラベル';
+var APP_TOKEN = ''; // 合言葉。ツール作成時に自動で入ります(空ならスクリプト プロパティ APP_TOKEN を使用)
+var GEMINI_MODEL = 'gemini-2.5-flash'; // 必要に応じて新しいモデル名に変更
+
+var PROMPT =
+  'この画像は日本のスーパーの商品ラベル(惣菜・精肉・鮮魚などの値札シールや棚札)です。' +
+  '印字内容を読み取り、次のキーを持つJSONだけを返してください。説明文は不要です。\n' +
+  'name: 商品名(品名)。改行は半角スペースに置き換える。読めなければ null\n' +
+  'priceExTax: 税抜(本体)価格の数値。記載がなければ null\n' +
+  'priceInTax: 税込価格の数値。記載がなければ null\n' +
+  'unitPrice: グラム単価の数値(例「100g当り 198円」なら 198)。記載がなければ null\n' +
+  'unitBasis: グラム単価の基準量。"100g" "10g" "1g" "1kg" のいずれか。記載がなければ null\n' +
+  'weight: 内容量(g)の数値。記載がなければ null\n' +
+  'discountedPrice: 値引シールが貼られている場合の値引後価格の数値。なければ null\n' +
+  '価格は値引前の元の印字価格を使い、数値はカンマや円記号を除いた数字のみにしてください。';
+
+function doPost(e) {
+  try {
+    var data = JSON.parse(e.postData.contents);
+    var token = APP_TOKEN || PropertiesService.getScriptProperties().getProperty('APP_TOKEN');
+    if (token && data.token !== token) {
+      return json_({ result: 'error', code: 'unauthorized', message: 'unauthorized' });
+    }
+    if (data.action === 'ping') {
+      return json_({ result: 'success', sheet: SHEET_NAME,
+        gemini: !!PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY') });
+    }
+    if (data.action === 'ocr') {
+      return json_({ result: 'success', label: readLabel_(data.image, data.mimeType || 'image/jpeg') });
+    }
+    appendRecord_(data);
+    return json_({ result: 'success' });
+  } catch (err) {
+    return json_({ result: 'error', message: String(err && err.message || err) });
+  }
+}
+
+function appendRecord_(d) {
+  // 再送信で同じ記録が二重に入らないよう、送信IDを6時間記憶して重複を無視
+  var cache = CacheService.getScriptCache();
+  if (d.id && cache.get('rec_' + d.id)) return;
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    if (d.id && cache.get('rec_' + d.id)) return;
+    writeRow_(d);
+    if (d.id) cache.put('rec_' + d.id, '1', 21600);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function writeRow_(d) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(SHEET_NAME);
+    sheet.appendRow(['日時', '店舗', '区分', 'JAN', '商品名', '税抜価格', 'グラム単価', '単価基準', '数量', '廃棄額(税抜)']);
+    sheet.setFrozenRows(1);
+    sheet.getRange('D:D').setNumberFormat('@'); // JANの先頭0や桁落ちを防ぐ
+  }
+  var blank = function (v) { return v === null || v === undefined ? '' : v; };
+  var hasUnit = d.unitPrice !== null && d.unitPrice !== undefined && d.unitPrice !== '';
+  sheet.appendRow([
+    new Date(d.timestamp), d.store, d.type || 'ラベル', blank(d.jan) === '' ? '' : String(d.jan),
+    blank(d.name), blank(d.priceExTax),
+    hasUnit ? d.unitPrice : '', hasUnit ? d.unitBasis : '',
+    d.quantity, blank(d.amount)
+  ]);
+}
+
+function readLabel_(b64, mime) {
+  var key = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
+  if (!key) throw new Error('GEMINI_API_KEY が未設定です');
+  var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + GEMINI_MODEL + ':generateContent?key=' + key;
+  var payload = {
+    contents: [{ parts: [ { text: PROMPT }, { inline_data: { mime_type: mime, data: b64 } } ] }],
+    generationConfig: {
+      temperature: 0,
+      responseMimeType: 'application/json',
+      // 思考(thinking)をオフにして料金を抑える。精度が足りなければこの行を削除
+      thinkingConfig: { thinkingBudget: 0 }
+    }
+  };
+  var res = UrlFetchApp.fetch(url, {
+    method: 'post', contentType: 'application/json',
+    payload: JSON.stringify(payload), muteHttpExceptions: true
+  });
+  if (res.getResponseCode() !== 200) {
+    throw new Error('Gemini API error ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 300));
+  }
+  var body = JSON.parse(res.getContentText());
+  var text = body.candidates[0].content.parts[0].text;
+  text = text.replace(/^\s*` + '```' + String.raw`(json)?/i, '').replace(/` + '```' + String.raw`\s*$/, '');
+  return JSON.parse(text);
+}
+
+// ブラウザで /exec を開くと動作確認できる
+function doGet() {
+  return json_({ result: 'success', message: 'running', sheet: SHEET_NAME });
+}
+
+// 初回だけエディタで実行:権限の承認・シート作成・APIキー確認をまとめて行う
+function setup() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss.getSheetByName(SHEET_NAME)) {
+    var sh = ss.insertSheet(SHEET_NAME);
+    sh.appendRow(['日時', '店舗', '区分', 'JAN', '商品名', '税抜価格', 'グラム単価', '単価基準', '数量', '廃棄額(税抜)']);
+    sh.setFrozenRows(1);
+    sh.getRange('D:D').setNumberFormat('@');
+  }
+  UrlFetchApp.fetch('https://www.google.com', { muteHttpExceptions: true }); // 外部通信の権限を承認させる
+  var key = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
+  Logger.log(key ? 'OK: GEMINI_API_KEY 設定済み' : '注意: GEMINI_API_KEY が未設定です(JANスキャンだけなら不要)');
+}
+
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}`;
+
+/* ============================================================
+   State
+============================================================ */
+let stores = JSON.parse(localStorage.getItem(LS_KEYS.stores) || 'null') || DEFAULT_STORES;
+let gasUrl = localStorage.getItem(LS_KEYS.gasUrl) || DEFAULT_GAS_URL;
+let appToken = localStorage.getItem(LS_KEYS.token) || DEFAULT_APP_TOKEN;
+let logs = JSON.parse(localStorage.getItem(LS_KEYS.logs) || '[]');
+let queue = JSON.parse(localStorage.getItem(LS_KEYS.queue) || '[]');
+// 旧バージョンで保存された記録にIDを付ける
+queue.forEach(q => { if (!q.id){ q.id = 'old_' + q.timestamp + '_' + Math.random().toString(36).slice(2,7);
+  const l = logs.find(x => !x.id && x.timestamp === q.timestamp && x.store === q.store); if (l) l.id = q.id; } });
+let mediaStream = null;
+let html5QrCode = null;
+let mode = localStorage.getItem(LS_KEYS.mode) || CFG.defaultMode || 'label';
+if (!ENABLED_MODES.includes(mode)) mode = ENABLED_MODES[0] || 'label';   // 'label' = ラベル読取(AI) / 'jan' = JANスキャン(AI不使用)
+let currentType = 'label';  // 結果シートに表示中の記録の種類
+
+function setMode(m){
+  mode = m;
+  localStorage.setItem(LS_KEYS.mode, m);
+  document.body.classList.toggle('mode-jan', m === 'jan');
+  document.querySelectorAll('#modeSwitch button').forEach(b => b.classList.toggle('active', b.dataset.mode === m));
+}
+
+const $ = id => document.getElementById(id);
+const escapeHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const yen = n => '¥' + Math.round(Number(n) || 0).toLocaleString('ja-JP');
+
+// 端末のローカル日付(日本時間の朝9時前が前日扱いになるのを防ぐ)
+function localDateStr(d){
+  d = d || new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+
+function saveStores(){ localStorage.setItem(LS_KEYS.stores, JSON.stringify(stores)); }
+function saveLogs(){ localStorage.setItem(LS_KEYS.logs, JSON.stringify(logs.slice(0, 300))); }
+function saveQueue(){ localStorage.setItem(LS_KEYS.queue, JSON.stringify(queue)); }
+
+/* ============================================================
+   Render
+============================================================ */
+function renderStoreSelect(){
+  const sel = $('storeSelect');
+  const prev = localStorage.getItem(LS_KEYS.selectedStore);
+  sel.innerHTML = stores.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+  if (prev && stores.includes(prev)) sel.value = prev;
+  sel.onchange = () => localStorage.setItem(LS_KEYS.selectedStore, sel.value);
+}
+
+function renderStats(){
+  const today = localDateStr();
+  const todays = logs.filter(l => localDateStr(new Date(l.timestamp)) === today);
+  $('todayCount').textContent = todays.length;
+  $('todayAmount').textContent = yen(todays.reduce((s,l) => s + (Number(l.amount)||0), 0));
+  $('pendingCount').textContent = queue.length;
+  $('pendingCard').style.display = queue.length > 0 ? 'block' : 'none';
+}
+
+function renderLog(){
+  const list = $('logList');
+  if (logs.length === 0){
+    list.innerHTML = `<div class="log-empty">${escapeHtml(t('logEmpty'))}</div>`;
+    return;
+  }
+  list.innerHTML = logs.slice(0, 30).map(l => {
+    const dt = new Date(l.timestamp);
+    const timeLabel = l.pending ? t('pendingTimeLabel') : `${String(dt.getHours()).padStart(2,'0')}:${String(dt.getMinutes()).padStart(2,'0')}`;
+    const isNeg = l.quantity < 0;
+    const isJan = l.type === 'JAN';
+    const unit = (l.unitPrice !== null && l.unitPrice !== undefined && l.unitPrice !== '') ? ` ・ ${l.unitPrice}円/${escapeHtml(l.unitBasis)}` : '';
+    const priceTxt = (l.priceExTax === null || l.priceExTax === undefined) ? '' : yen(l.priceExTax);
+    const meta = isJan ? [l.name ? escapeHtml(l.jan) : '', priceTxt || '—'].filter(Boolean).join(' ・ ') : priceTxt + unit;
+    const title = l.name ? escapeHtml(l.name) : escapeHtml(l.jan || '');
+    return `<div class="log-item${l.pending ? ' is-pending' : ''}">
+      <span class="badge">${escapeHtml(l.store)}</span>
+      <div class="main">
+        <div class="pname"><span class="type-tag">${isJan ? 'JAN' : 'LABEL'}</span>${title}</div>
+        <div class="pmeta">${meta}</div>
+      </div>
+      <span class="qty${isNeg ? ' neg' : ''}">${isNeg ? l.quantity : '×' + l.quantity}</span>
+      <span class="time">${escapeHtml(timeLabel)}</span>
+    </div>`;
+  }).join('');
+}
+
+function renderAll(){ renderStoreSelect(); renderStats(); renderLog(); }
+
+function applyI18n(){
+  document.documentElement.lang = lang;
+  document.title = t('appTitle');
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('#langSwitch button').forEach(b => b.classList.toggle('active', b.dataset.lang === lang));
+  renderAll();
+  if (!$('settingsModal').classList.contains('hidden')) renderGasSourceStatus();
+}
+
+function showToast(msg, isError=false){
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.toggle('error', isError);
+  el.classList.add('show');
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+/* ============================================================
+   Camera
+============================================================ */
+async function openCamera(){
+  $('scanOverlay').classList.remove('hidden');
+  if (mode === 'jan'){ startJanScanner(); return; }
+  try{
+    mediaStream = await navigator.mediaDevices.getUserMedia({
+      video:{ facingMode:'environment', width:{ideal:1920}, height:{ideal:1080} }, audio:false
+    });
+    const v = $('video');
+    v.srcObject = mediaStream;
+    await v.play();
+  }catch(err){
+    closeCamera();
+    showToast(t('cameraError'), true);
+  }
+}
+
+function stopJanScanner(){
+  if (html5QrCode){
+    const q = html5QrCode; html5QrCode = null;
+    q.stop().then(() => q.clear()).catch(()=>{});
+  }
+}
+
+function closeCamera(){
+  stopJanScanner();
+  if (mediaStream){ mediaStream.getTracks().forEach(tr => tr.stop()); mediaStream = null; }
+  $('video').srcObject = null;
+  $('scanOverlay').classList.add('hidden');
+}
+
+/* ---- JANスキャン(html5-qrcode / AI不使用) ---- */
+function startJanScanner(){
+  html5QrCode = new Html5Qrcode('reader');
+  const config = {
+    fps: 12,
+    qrbox: { width: 280, height: 140 },
+    formatsToSupport: [
+      Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8,
+      Html5QrcodeSupportedFormats.UPC_A, Html5QrcodeSupportedFormats.UPC_E,
+      Html5QrcodeSupportedFormats.CODE_128
+    ]
+  };
+  html5QrCode.start({ facingMode: 'environment' }, config, onJanScanned).catch(() => {
+    closeCamera();
+    showToast(t('cameraError'), true);
+  });
+}
+
+let lastInvalidToastAt = 0;
+function onJanScanned(text){
+  if (!/^[0-9]+$/.test(text)){
+    const now = Date.now();
+    if (now - lastInvalidToastAt > 1500){
+      lastInvalidToastAt = now;
+      if (navigator.vibrate) navigator.vibrate([40,40,40]);
+      showToast(t('invalidCode'), true);
+    }
+    return;  // カメラは止めずに再スキャン
+  }
+  if (navigator.vibrate) navigator.vibrate(80);
+  closeCamera();
+  openJanSheet(text);
+}
+
+function captureFrame(){
+  const v = $('video');
+  if (!v.videoWidth) return null;
+  return drawScaled(v, v.videoWidth, v.videoHeight);
+}
+
+function drawScaled(src, w, h){
+  const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(w, h));
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * scale);
+  c.height = Math.round(h * scale);
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.85);
+}
+
+function fileToDataUrl(file){
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => { URL.revokeObjectURL(url); resolve(drawScaled(img, img.naturalWidth, img.naturalHeight)); };
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+
+/* ============================================================
+   GAS通信:応答を読んで成功/失敗を判定する
+============================================================ */
+async function callGas(payload, timeoutMs){
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try{
+    // Content-Typeを付けない(text/plain扱い)ことで事前確認なしにGASへ送れ、応答も読める
+    const res = await fetch(gasUrl, {
+      method:'POST', redirect:'follow', signal: ctrl.signal,
+      body: JSON.stringify(Object.assign({ token: appToken }, payload))
+    });
+    let json;
+    try{ json = await res.json(); }
+    catch(_){ const e = new Error('invalid response'); e.code = 'bad_response'; throw e; }
+    if (json.result !== 'success'){
+      const e = new Error(json.message || 'error'); e.code = json.code || 'server'; throw e;
+    }
+    return json;
+  }finally{
+    clearTimeout(timer);
+  }
+}
+
+function errorToast(err){
+  if (err && err.code === 'unauthorized') return t('unauthorized');
+  if (err && err.code === 'server') return t('serverError', err.message);
+  return t('sendFailed');
+}
+
+/* ============================================================
+   OCR (GAS → Gemini)
+============================================================ */
+async function analyze(dataUrl){
+  if (!gasUrl){ showToast(t('noDestination'), true); openSheet(null, dataUrl); return; }
+  if (!navigator.onLine){ showToast(t('ocrOffline'), true); openSheet(null, dataUrl); return; }
+  $('busy').classList.remove('hidden');
+  try{
+    const json = await callGas({ action:'ocr', image: dataUrl.split(',')[1], mimeType:'image/jpeg' }, OCR_TIMEOUT_MS);
+    openSheet(json.label || {}, dataUrl);
+  }catch(err){
+    console.error(err);
+    showToast(err && err.code === 'unauthorized' ? t('unauthorized') : t('ocrFailed'), true);
+    openSheet(null, dataUrl);
+  }finally{
+    $('busy').classList.add('hidden');
+  }
+}
+
+function toNum(v){
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(String(v).replace(/[^0-9.\-]/g, ''));
+  return isFinite(n) ? n : null;
+}
+
+/* ============================================================
+   Result sheet
+============================================================ */
+function openJanSheet(code){
+  currentType = 'jan';
+  const notes = [t('janNote')];
+  if (/^2/.test(code)) notes.unshift(t('instoreNote'));
+  $('thumb').removeAttribute('src'); $('thumb').style.display = 'none';
+  $('readNote').innerHTML = notes.map(escapeHtml).join('<br>');
+  $('sheetStoreTag').textContent = $('storeSelect').value;
+  $('janInput').value = code || '';
+  $('nameInput').value = '';
+  $('priceInput').value = '';
+  $('unitPriceInput').value = '';
+  $('qtyInput').value = 1;
+  updateAmount();
+  $('resultSheet').classList.remove('hidden');
+}
+
+function openSheet(label, dataUrl){
+  currentType = 'label';
+  $('janInput').value = '';
+  const notes = [];
+  let name = '', price = null, unitPrice = null, basis = '100g';
+
+  if (label === undefined){ notes.push(t('noteManual')); }
+  else if (label === null){ notes.push(t('noteNothing')); }
+  else {
+    name = (label.name || '').trim();
+    price = toNum(label.priceExTax);
+    const inTax = toNum(label.priceInTax);
+    if (price === null && inTax !== null){
+      price = Math.round(inTax / (1 + TAX_RATE));
+      notes.push(t('noteInTaxOnly', inTax));
+    } else if (inTax !== null){
+      notes.push(t('noteInTax', inTax));
+    }
+    unitPrice = toNum(label.unitPrice);
+    if (label.unitBasis && ['100g','10g','1g','1kg'].includes(label.unitBasis)) basis = label.unitBasis;
+    const w = toNum(label.weight);
+    if (w !== null) notes.push(t('noteWeight', w));
+    const disc = toNum(label.discountedPrice);
+    if (disc !== null) notes.push(t('noteDiscount', disc));
+    if (!name && price === null) notes.push(t('noteNothing'));
+  }
+
+  const thumb = $('thumb');
+  if (dataUrl){ thumb.src = dataUrl; thumb.style.display = 'block'; }
+  else { thumb.removeAttribute('src'); thumb.style.display = 'none'; }
+
+  $('readNote').innerHTML = notes.map(escapeHtml).join('<br>');
+  $('sheetStoreTag').textContent = $('storeSelect').value;
+  $('nameInput').value = name;
+  $('priceInput').value = price ?? '';
+  $('unitPriceInput').value = unitPrice ?? '';
+  $('unitBasisSelect').value = basis;
+  $('qtyInput').value = 1;
+  updateAmount();
+  $('resultSheet').classList.remove('hidden');
+}
+
+function updateAmount(){
+  const p = parseFloat($('priceInput').value) || 0;
+  const q = parseInt($('qtyInput').value) || 0;
+  $('amountPreview').textContent = yen(p * q);
+}
+['priceInput','qtyInput'].forEach(id => $(id).addEventListener('input', updateAmount));
+
+$('qtyMinus').onclick = () => { $('qtyInput').value = (parseInt($('qtyInput').value)||1) - 1; updateAmount(); };
+$('qtyPlus').onclick  = () => { $('qtyInput').value = (parseInt($('qtyInput').value)||1) + 1; updateAmount(); };
+
+/* ============================================================
+   Submission
+============================================================ */
+function postEntry(entry){
+  const { pending, ...payload } = entry;   // pendingは端末内だけの情報なので送らない
+  return callGas(payload, SEND_TIMEOUT_MS);
+}
+
+function newId(){
+  return (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+}
+
+function submitEntry(entry){
+  logs.unshift(entry);
+  if (!gasUrl){
+    entry.pending = true; queue.push(entry);
+    saveQueue(); saveLogs(); renderAll();
+    showToast(t('noDestination'), true);
+    return;
+  }
+  // 応答が返るまでは「未送信」扱いで先に保存しておく(途中でアプリを閉じても消えない)
+  entry.pending = true; queue.push(entry);
+  saveQueue(); saveLogs(); renderAll();
+  postEntry(entry).then(() => {
+    entry.pending = false;
+    queue = queue.filter(q => q.id !== entry.id);
+    saveQueue(); saveLogs(); renderAll();
+    showToast(t('sentOk'));
+  }).catch(err => {
+    console.error(err);
+    showToast(errorToast(err), true);
+  });
+}
+
+let retrying = false;
+async function retryQueue(){
+  if (queue.length === 0 || retrying) return;
+  if (!gasUrl){ showToast(t('noDestination'), true); return; }
+  retrying = true;
+  let ok = 0, lastErr = null;
+  // 1件ずつ順番に送る(同時送信で弾かれるのを防ぐ)
+  for (const entry of [...queue]){
+    try{
+      await postEntry(entry);
+      ok++;
+      queue = queue.filter(q => q.id !== entry.id);
+      const l = logs.find(x => x.id === entry.id);
+      if (l) l.pending = false;
+    }catch(err){
+      lastErr = err;
+      if (err && err.code === 'unauthorized') break;   // 合言葉違いなら残りも同じなので中断
+    }
+  }
+  retrying = false;
+  saveQueue(); saveLogs(); renderAll();
+  if (ok > 0) showToast(t('resentCount', ok) + (lastErr ? ' / ' + errorToast(lastErr) : ''), !!lastErr);
+  else showToast(lastErr ? errorToast(lastErr) : t('resendFailed'), true);
+}
+
+$('submitBtn').onclick = () => {
+  const isJan = currentType === 'jan';
+  const jan = $('janInput').value.replace(/\D/g, '');
+  const name = $('nameInput').value.trim();
+  const priceVal = parseFloat($('priceInput').value);
+  let quantity = parseInt($('qtyInput').value);
+  if (isNaN(quantity)) quantity = 1;
+  if (isJan && !jan){ showToast(t('janRequired'), true); return; }
+  if (!isJan && !name){ showToast(t('nameRequired'), true); return; }
+  if (!isJan && isNaN(priceVal)){ showToast(t('priceRequired'), true); return; }
+  if (quantity === 0){ showToast(t('qtyZeroWarning'), true); return; }
+  const up = parseFloat($('unitPriceInput').value);
+  const priceExTax = isNaN(priceVal) ? null : priceVal;
+  const entry = {
+    action:'log',
+    id: newId(),
+    type: isJan ? 'JAN' : 'ラベル',
+    store: $('storeSelect').value,
+    jan: isJan ? jan : '',
+    name, priceExTax,
+    unitPrice: (!isJan && !isNaN(up)) ? up : null,
+    unitBasis: $('unitBasisSelect').value,
+    quantity,
+    amount: priceExTax === null ? null : Math.round(priceExTax * quantity),
+    timestamp: new Date().toISOString(),
+    pending:false
+  };
+  $('resultSheet').classList.add('hidden');
+  submitEntry(entry);
+};
+
+$('rescanBtn').onclick = () => { $('resultSheet').classList.add('hidden'); openCamera(); };
+$('startScanBtn').onclick = openCamera;
+$('closeScanBtn').onclick = closeCamera;
+$('shutterBtn').onclick = () => {
+  const dataUrl = captureFrame();
+  closeCamera();
+  if (navigator.vibrate) navigator.vibrate(60);
+  if (dataUrl) analyze(dataUrl); else showToast(t('cameraError'), true);
+};
+$('pickPhotoBtn').onclick = () => $('fileInput').click();
+$('fileInput').onchange = async e => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try{ analyze(await fileToDataUrl(f)); }catch(_){ showToast(t('ocrFailed'), true); }
+};
+$('manualBtn').onclick = () => mode === 'jan' ? openJanSheet('') : openSheet(undefined, null);
+$('retryBtn').onclick = retryQueue;
+
+/* ============================================================
+   Settings
+============================================================ */
+function renderGasSourceStatus(){
+  const deviceOverride = localStorage.getItem(LS_KEYS.gasUrl);
+  const el = $('gasSourceStatus');
+  if (deviceOverride) el.innerHTML = escapeHtml(t('gasStatusDeviceOverride')) + '<br>' + escapeHtml(deviceOverride);
+  else if (DEFAULT_GAS_URL) el.innerHTML = escapeHtml(t('gasStatusDefault')) + '<br>' + escapeHtml(DEFAULT_GAS_URL);
+  else el.textContent = t('gasStatusNone');
+}
+$('openSettings').onclick = () => {
+  $('gasUrlInput').value = localStorage.getItem(LS_KEYS.gasUrl) || '';
+  $('tokenInput').value = localStorage.getItem(LS_KEYS.token) || '';
+  $('storeListInput').value = stores.join('\n');
+  renderGasSourceStatus();
+  $('settingsModal').classList.remove('hidden');
+};
+$('pingBtn').onclick = async () => {
+  const url = $('gasUrlInput').value.trim() || DEFAULT_GAS_URL;
+  const tk = $('tokenInput').value.trim() || DEFAULT_APP_TOKEN;
+  if (!url){ showToast(t('noDestination'), true); return; }
+  const prevUrl = gasUrl, prevTk = appToken;
+  gasUrl = url; appToken = tk;
+  try{
+    const r = await callGas({ action:'ping' }, SEND_TIMEOUT_MS);
+    showToast(r.gemini ? t('pingOk') : t('pingOkNoAi'), !r.gemini && ENABLED_MODES.includes('label'));
+  }catch(err){
+    showToast(err && err.code === 'unauthorized' ? t('unauthorized') : t('pingFail'), true);
+  }finally{
+    gasUrl = prevUrl; appToken = prevTk;
+  }
+};
+$('resetGasUrl').onclick = () => {
+  localStorage.removeItem(LS_KEYS.gasUrl);
+  gasUrl = DEFAULT_GAS_URL;
+  $('gasUrlInput').value = '';
+  renderGasSourceStatus();
+  showToast(t('restoredDefault'));
+};
+$('saveSettings').onclick = () => {
+  const v = $('gasUrlInput').value.trim();
+  if (v){ localStorage.setItem(LS_KEYS.gasUrl, v); gasUrl = v; }
+  else { localStorage.removeItem(LS_KEYS.gasUrl); gasUrl = DEFAULT_GAS_URL; }
+  const tk = $('tokenInput').value.trim();
+  if (tk){ localStorage.setItem(LS_KEYS.token, tk); appToken = tk; }
+  else { localStorage.removeItem(LS_KEYS.token); appToken = DEFAULT_APP_TOKEN; }
+  const list = $('storeListInput').value.split('\n').map(s => s.trim()).filter(Boolean);
+  if (list.length > 0){ stores = list; saveStores(); }
+  $('settingsModal').classList.add('hidden');
+  renderAll();
+  showToast(t('settingsSaved'));
+};
+$('revealGas').onclick = () => { const el = $('gasCode'); el.style.display = el.style.display === 'block' ? 'none' : 'block'; };
+$('copyGas').onclick = () => navigator.clipboard.writeText(GAS_CODE_FILLED).then(() => showToast(t('copied')));
+// 設定画面に表示・コピーされるコードには、このツールの合言葉とシート名を埋め込む
+const GAS_CODE_FILLED = GAS_CODE
+  .replace("var APP_TOKEN = '';", "var APP_TOKEN = '" + String(DEFAULT_APP_TOKEN).replace(/'/g, "\\'") + "';")
+  .replace("var SHEET_NAME = '廃棄記録_ラベル';", "var SHEET_NAME = '" + String(CFG.sheetName || '廃棄記録_ラベル').replace(/'/g, "\\'") + "';");
+$('gasCode').textContent = GAS_CODE_FILLED;
+
+document.querySelectorAll('#modeSwitch button').forEach(b => { b.onclick = () => setMode(b.dataset.mode); });
+setMode(mode);
+if (ENABLED_MODES.length < 2) $('modeSwitch').style.display = 'none';
+
+document.querySelectorAll('#langSwitch button').forEach(b => {
+  b.onclick = () => { lang = b.dataset.lang; localStorage.setItem(LS_KEYS.lang, lang); applyI18n(); };
+});
+
+// 電波が戻ったら未送信分を自動で再送
+window.addEventListener('online', () => { if (queue.length) retryQueue(); });
+
+applyI18n();
+</script>
+</body>
+</html>
