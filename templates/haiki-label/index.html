@@ -67,6 +67,7 @@
 
   .store-row{margin-top:14px;}
   .store-row label{font-family:var(--font-mono); font-size:10px; letter-spacing:.16em; color:var(--muted); display:block; margin-bottom:6px; text-transform:uppercase;}
+  select#storeSelect:disabled{opacity:1; background-image:none; color:var(--data);}
   select#storeSelect{
     width:100%; appearance:none; -webkit-appearance:none;
     background:var(--surface-2) url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="%2339FF88"><path d="M5.25 7.5L10 12.25L14.75 7.5H5.25Z"/></svg>') no-repeat right 14px center;
@@ -231,6 +232,7 @@
   <div class="store-row">
     <label data-i18n="storeLabel">STORE / 店舗</label>
     <select id="storeSelect"></select>
+    <div id="storeNotice" style="display:none; margin-top:8px; font-family:var(--font-mono); font-size:11.5px; color:var(--amber); line-height:1.5;"></div>
   </div>
 </header>
 
@@ -407,8 +409,7 @@
     </div>
     <div class="field">
       <label data-i18n="storeListLabel"></label>
-      <textarea id="storeListInput"></textarea>
-      <div class="hint" data-i18n="storeListHint"></div>
+      <div class="hint" style="font-size:12px; line-height:1.6;" data-i18n="storeListHint"></div>
     </div>
     <button class="modal-close" id="saveSettings" data-i18n="saveSettingsBtn"></button>
   </div>
@@ -478,7 +479,8 @@ const translations = {
     revealGasBtn:"> Apps Script コードを見る / コピー", copyGasBtn:"コードをコピー",
     gasUrlLabel:"送信先URL(GAS /exec URL)", gasUrlHint:"この端末だけの設定として保存されます(コードの既定値より優先)",
     resetGasUrlBtn:"この端末の個別設定を解除して既定値に戻す",
-    storeListLabel:"店舗リスト(1行に1店舗)", storeListHint:"ここを編集すると店舗プルダウンに反映されます",
+    storeListLabel:"店舗リスト", storeListHint:"店舗名・受付状態は本部画面(admin.html)で管理しています。変更はツールを開き直すと反映されます",
+    storeFixed:"STORE / 店舗(固定)", storeInactive:"この店舗は現在「受付停止」です。本部に確認してください", storeUnknown:"URLの店舗コードが見つかりません。本部に確認してください",
     saveSettingsBtn:"保存して閉じる",
     cameraError:"カメラを起動できませんでした。「写真から読み取る」をお試しください",
     ocrFailed:"読み取りに失敗しました。手入力で続行できます",
@@ -533,7 +535,8 @@ const translations = {
     revealGasBtn:"> View / copy Apps Script code", copyGasBtn:"Copy code",
     gasUrlLabel:"Destination URL (GAS /exec URL)", gasUrlHint:"Saved only on this device (overrides the default in the code)",
     resetGasUrlBtn:"Clear this device's override and use the default",
-    storeListLabel:"Store list (one per line)", storeListHint:"Edit this to update the store dropdown",
+    storeListLabel:"Store list", storeListHint:"Store names and status are managed on the admin screen (admin.html). Changes apply when the tool is reopened",
+    storeFixed:"STORE (fixed)", storeInactive:"This store is currently paused. Please check with HQ", storeUnknown:"Store code in the URL was not found. Please check with HQ",
     saveSettingsBtn:"Save & Close",
     cameraError:"Couldn't start the camera. Try \"Read from photo\".",
     ocrFailed:"Reading failed. You can continue manually.",
@@ -588,7 +591,8 @@ const translations = {
     revealGasBtn:"> Xem / sao chép mã Apps Script", copyGasBtn:"Sao chép mã",
     gasUrlLabel:"URL đích (GAS /exec URL)", gasUrlHint:"Chỉ lưu trên thiết bị này (ưu tiên hơn giá trị mặc định)",
     resetGasUrlBtn:"Xóa cài đặt riêng của thiết bị này và dùng mặc định",
-    storeListLabel:"Danh sách cửa hàng (mỗi dòng một cửa hàng)", storeListHint:"Chỉnh sửa ở đây sẽ cập nhật danh sách chọn cửa hàng",
+    storeListLabel:"Danh sách cửa hàng", storeListHint:"Tên và trạng thái cửa hàng được quản lý ở màn hình quản trị (admin.html). Thay đổi áp dụng khi mở lại công cụ",
+    storeFixed:"CỬA HÀNG (cố định)", storeInactive:"Cửa hàng này đang tạm dừng. Vui lòng hỏi trụ sở", storeUnknown:"Không tìm thấy mã cửa hàng trong URL. Vui lòng hỏi trụ sở",
     saveSettingsBtn:"Lưu & Đóng",
     cameraError:"Không thể bật camera. Hãy thử \"Đọc từ ảnh\".",
     ocrFailed:"Đọc thất bại. Bạn có thể nhập tay.",
@@ -625,6 +629,11 @@ const GAS_CODE = String.raw`// ===== 廃棄ロス管理(ラベル読取版) Apps
 // (推奨)スクリプト プロパティに APP_TOKEN を設定すると、合言葉が一致する送信だけ受け付けます。
 var SHEET_NAME = '廃棄記録_ラベル';
 var APP_TOKEN = ''; // 合言葉。ツール作成時に自動で入ります(空ならスクリプト プロパティ APP_TOKEN を使用)
+var STORE_SEED = []; // 店舗マスタの初期値(ツール作成時に自動で入ります。空ならA店〜W店)
+var MASTER_SHEET = '店舗マスタ';
+var ADMIN_SHEET = '管理設定';
+var VERSION = 3;
+var HEADERS = ['日時', '店舗', '区分', 'JAN', '商品名', '税抜価格', 'グラム単価', '単価基準', '数量', '廃棄額(税抜)', '店舗コード'];
 var GEMINI_MODEL = 'gemini-2.5-flash'; // 必要に応じて新しいモデル名に変更
 
 var PROMPT =
@@ -642,6 +651,7 @@ var PROMPT =
 function doPost(e) {
   try {
     var data = JSON.parse(e.postData.contents);
+    if (data.action === 'admin') return json_(handleAdmin_(data)); // 本部画面(管理パスワードで認証)
     var token = APP_TOKEN || PropertiesService.getScriptProperties().getProperty('APP_TOKEN');
     if (token && data.token !== token) {
       return json_({ result: 'error', code: 'unauthorized', message: 'unauthorized' });
@@ -680,9 +690,11 @@ function writeRow_(d) {
   var sheet = ss.getSheetByName(SHEET_NAME);
   if (!sheet) {
     sheet = ss.insertSheet(SHEET_NAME);
-    sheet.appendRow(['日時', '店舗', '区分', 'JAN', '商品名', '税抜価格', 'グラム単価', '単価基準', '数量', '廃棄額(税抜)']);
+    sheet.appendRow(HEADERS);
     sheet.setFrozenRows(1);
     sheet.getRange('D:D').setNumberFormat('@'); // JANの先頭0や桁落ちを防ぐ
+  } else if (!sheet.getRange(1, 11).getValue()) {
+    sheet.getRange(1, 11).setValue('店舗コード'); // 旧バージョンのシートに列を追加
   }
   var blank = function (v) { return v === null || v === undefined ? '' : v; };
   var hasUnit = d.unitPrice !== null && d.unitPrice !== undefined && d.unitPrice !== '';
@@ -690,7 +702,7 @@ function writeRow_(d) {
     new Date(d.timestamp), d.store, d.type || 'ラベル', blank(d.jan) === '' ? '' : String(d.jan),
     blank(d.name), blank(d.priceExTax),
     hasUnit ? d.unitPrice : '', hasUnit ? d.unitBasis : '',
-    d.quantity, blank(d.amount)
+    d.quantity, blank(d.amount), blank(d.storeCode)
   ]);
 }
 
@@ -721,23 +733,138 @@ function readLabel_(b64, mime) {
   return JSON.parse(text);
 }
 
-// ブラウザで /exec を開くと動作確認できる
-function doGet() {
-  return json_({ result: 'success', message: 'running', sheet: SHEET_NAME });
+// GET:動作確認と、ツール起動時の店舗マスタ取得(書き込みは一切しない)
+function doGet(e) {
+  var p = (e && e.parameter) || {};
+  if (p.action === 'config') {
+    var token = APP_TOKEN || PropertiesService.getScriptProperties().getProperty('APP_TOKEN');
+    if (token && p.token !== token) return json_({ result: 'error', code: 'unauthorized' });
+    return json_({ result: 'success', version: VERSION, stores: readStores_() });
+  }
+  return json_({ result: 'success', message: 'running', version: VERSION, sheet: SHEET_NAME });
 }
 
-// 初回だけエディタで実行:権限の承認・シート作成・APIキー確認をまとめて行う
+/* ---------- 本部画面 ---------- */
+function handleAdmin_(data) {
+  var cache = CacheService.getScriptCache();
+  var fails = Number(cache.get('admin_fail') || 0);
+  if (fails >= 20) return { result: 'error', code: 'locked', message: '失敗が続いたため10分間ロック中です' };
+  if (!data.password || data.password !== adminPassword_()) {
+    cache.put('admin_fail', String(fails + 1), 600);
+    return { result: 'error', code: 'unauthorized', message: 'パスワードが違います' };
+  }
+  if (data.op === 'save') {
+    var lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    try { writeStores_(data.stores || []); } finally { lock.releaseLock(); }
+  }
+  return { result: 'success', version: VERSION, stores: readStores_(), counts: counts_() };
+}
+
+function storeCode_(n) { return 'S' + (n < 10 ? '0' : '') + n; }
+
+function masterSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(MASTER_SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(MASTER_SHEET);
+    var names = STORE_SEED.length ? STORE_SEED
+      : 'ABCDEFGHIJKLMNOPQRSTUVW'.split('').map(function (c) { return c + '店'; });
+    var rows = [['並び', '店舗コード', '店舗名', '状態']].concat(names.map(function (n, i) {
+      return [i + 1, storeCode_(i + 1), n, '受付中'];
+    }));
+    sh.getRange(1, 1, rows.length, 4).setValues(rows);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function readStores_() {
+  var v = masterSheet_().getDataRange().getValues().slice(1);
+  return v.filter(function (r) { return String(r[1]).trim() !== ''; })
+    .map(function (r) {
+      return { order: Number(r[0]) || 0, code: String(r[1]).trim(), name: String(r[2]).trim(), active: String(r[3]).trim() !== '停止' };
+    })
+    .sort(function (a, b) { return a.order - b.order; });
+}
+
+function writeStores_(list) {
+  var seen = {};
+  var rows = list.map(function (s, i) {
+    var code = String(s.code || '').trim(), name = String(s.name || '').trim();
+    if (!/^[A-Za-z0-9_-]{1,20}$/.test(code)) throw new Error('店舗コードが不正です: ' + code);
+    if (seen[code]) throw new Error('店舗コードが重複しています: ' + code);
+    if (!name || name.length > 40) throw new Error('店舗名は1〜40文字にしてください(' + code + ')');
+    seen[code] = true;
+    return [i + 1, code, name, s.active === false ? '停止' : '受付中'];
+  });
+  var sh = masterSheet_();
+  var last = sh.getLastRow();
+  if (last > 1) sh.getRange(2, 1, last - 1, 4).clearContent();
+  if (rows.length) sh.getRange(2, 1, rows.length, 4).setValues(rows);
+}
+
+function adminPassword_() {
+  var props = PropertiesService.getScriptProperties();
+  var pw = props.getProperty('ADMIN_PASSWORD');
+  if (!pw) {
+    pw = Utilities.getUuid().replace(/-/g, '').slice(0, 12);
+    props.setProperty('ADMIN_PASSWORD', pw);
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sh = ss.getSheetByName(ADMIN_SHEET) || ss.insertSheet(ADMIN_SHEET);
+    sh.getRange(1, 1, 3, 2).setValues([
+      ['本部画面のパスワード', pw],
+      ['変更方法', 'Apps Script「プロジェクトの設定」→スクリプト プロパティ ADMIN_PASSWORD を書き換え(このシートは自動更新されません)'],
+      ['注意', 'このスプレッドシートを共有する相手にもパスワードが見えます']
+    ]);
+  }
+  return pw;
+}
+
+// 店舗コード別の記録件数(本日・直近7日)。店舗コードが無い古い行は店舗名で照合
+function counts_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(SHEET_NAME);
+  var out = {};
+  if (!sh || sh.getLastRow() < 2) return out;
+  var tz = ss.getSpreadsheetTimeZone();
+  var now = new Date();
+  var today = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
+  var from = Utilities.formatDate(new Date(now.getTime() - 6 * 86400000), tz, 'yyyy-MM-dd');
+  var byName = {};
+  readStores_().forEach(function (s) { byName[s.name] = s.code; });
+  var v = sh.getRange(2, 1, sh.getLastRow() - 1, Math.max(11, sh.getLastColumn())).getValues();
+  v.forEach(function (r) {
+    if (!(r[0] instanceof Date)) return;
+    var day = Utilities.formatDate(r[0], tz, 'yyyy-MM-dd');
+    if (day < from) return;
+    var code = String(r[10] || '').trim() || byName[String(r[1]).trim()];
+    if (!code) return;
+    var c = out[code] || (out[code] = { today: 0, week: 0 });
+    c.week++;
+    if (day === today) c.today++;
+  });
+  return out;
+}
+
+// 初回(とApps Scriptを更新したとき)にエディタで実行:権限の承認・シート作成・APIキー確認・管理パスワード発行
 function setup() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (!ss.getSheetByName(SHEET_NAME)) {
-    var sh = ss.insertSheet(SHEET_NAME);
-    sh.appendRow(['日時', '店舗', '区分', 'JAN', '商品名', '税抜価格', 'グラム単価', '単価基準', '数量', '廃棄額(税抜)']);
+  var sh = ss.getSheetByName(SHEET_NAME);
+  if (!sh) {
+    sh = ss.insertSheet(SHEET_NAME);
+    sh.appendRow(HEADERS);
     sh.setFrozenRows(1);
     sh.getRange('D:D').setNumberFormat('@');
+  } else if (!sh.getRange(1, 11).getValue()) {
+    sh.getRange(1, 11).setValue('店舗コード');
   }
+  masterSheet_();
+  var pw = adminPassword_();
   UrlFetchApp.fetch('https://www.google.com', { muteHttpExceptions: true }); // 外部通信の権限を承認させる
   var key = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
   Logger.log(key ? 'OK: GEMINI_API_KEY 設定済み' : '注意: GEMINI_API_KEY が未設定です(JANスキャンだけなら不要)');
+  Logger.log('本部画面のパスワード: ' + pw + '(シート「' + ADMIN_SHEET + '」にも記載)');
 }
 
 function json_(obj) {
@@ -747,7 +874,16 @@ function json_(obj) {
 /* ============================================================
    State
 ============================================================ */
-let stores = JSON.parse(localStorage.getItem(LS_KEYS.stores) || 'null') || DEFAULT_STORES;
+// 店舗マスタ:{code, name, active}。本部画面(スプレッドシート)から取得し、端末にも保存しておく
+function seedStores(){ return DEFAULT_STORES.map((n, i) => ({ code: 'S' + String(i + 1).padStart(2, '0'), name: n, active: true })); }
+function normalizeStores(list){
+  if (!Array.isArray(list) || !list.length) return null;
+  if (typeof list[0] === 'string') return null;   // 旧バージョンの保存形式は使わない
+  return list.filter(s => s && s.code).map(s => ({ code: String(s.code), name: String(s.name || s.code), active: s.active !== false }));
+}
+let stores = normalizeStores(JSON.parse(localStorage.getItem(LS_KEYS.stores) || 'null')) || seedStores();
+// 店舗ごとのURL(?store=S01)で開いた場合は店舗を固定する
+const FIXED_STORE = (new URLSearchParams(location.search).get('store') || '').trim();
 let gasUrl = localStorage.getItem(LS_KEYS.gasUrl) || DEFAULT_GAS_URL;
 let appToken = localStorage.getItem(LS_KEYS.token) || DEFAULT_APP_TOKEN;
 let logs = JSON.parse(localStorage.getItem(LS_KEYS.logs) || '[]');
@@ -787,10 +923,48 @@ function saveQueue(){ localStorage.setItem(LS_KEYS.queue, JSON.stringify(queue))
 ============================================================ */
 function renderStoreSelect(){
   const sel = $('storeSelect');
+  const notice = $('storeNotice');
+  const label = document.querySelector('.store-row label');
+  notice.style.display = 'none';
+  if (FIXED_STORE){
+    const s = stores.find(x => x.code === FIXED_STORE);
+    sel.innerHTML = `<option value="${escapeHtml(FIXED_STORE)}">${escapeHtml(s ? s.name : FIXED_STORE)}</option>`;
+    sel.disabled = true;
+    label.textContent = t('storeFixed');
+    if (!s){ notice.textContent = t('storeUnknown'); notice.style.display = 'block'; }
+    else if (!s.active){ notice.textContent = t('storeInactive'); notice.style.display = 'block'; }
+    return;
+  }
   const prev = localStorage.getItem(LS_KEYS.selectedStore);
-  sel.innerHTML = stores.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
-  if (prev && stores.includes(prev)) sel.value = prev;
+  const list = stores.filter(s => s.active);
+  sel.innerHTML = list.map(s => `<option value="${escapeHtml(s.code)}">${escapeHtml(s.name)}</option>`).join('');
+  if (prev && list.some(s => s.code === prev)) sel.value = prev;
   sel.onchange = () => localStorage.setItem(LS_KEYS.selectedStore, sel.value);
+}
+
+// 選択中の店舗 {code, name, active}
+function currentStore(){
+  const code = $('storeSelect').value;
+  return stores.find(s => s.code === code) || { code, name: code, active: !!code };
+}
+
+// 起動時に本部画面の店舗マスタを取得(GETなので記録の書き込みは発生しない)
+async function fetchStoreMaster(){
+  if (!gasUrl || !navigator.onLine) return;
+  try{
+    const url = gasUrl + (gasUrl.includes('?') ? '&' : '?') + 'action=config&token=' + encodeURIComponent(appToken || '');
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 15000);
+    const res = await fetch(url, { signal: ctrl.signal });
+    clearTimeout(timer);
+    const json = await res.json();
+    const list = normalizeStores(json.stores);
+    if (json.result === 'success' && list){
+      stores = list;
+      saveStores();
+      renderStoreSelect();
+    }
+  }catch(_){ /* オフライン等:端末に保存済みのマスタを使う */ }
 }
 
 function renderStats(){
@@ -1005,7 +1179,7 @@ function openJanSheet(code){
   if (/^2/.test(code)) notes.unshift(t('instoreNote'));
   $('thumb').removeAttribute('src'); $('thumb').style.display = 'none';
   $('readNote').innerHTML = notes.map(escapeHtml).join('<br>');
-  $('sheetStoreTag').textContent = $('storeSelect').value;
+  $('sheetStoreTag').textContent = currentStore().name;
   $('janInput').value = code || '';
   $('nameInput').value = '';
   $('priceInput').value = '';
@@ -1047,7 +1221,7 @@ function openSheet(label, dataUrl){
   else { thumb.removeAttribute('src'); thumb.style.display = 'none'; }
 
   $('readNote').innerHTML = notes.map(escapeHtml).join('<br>');
-  $('sheetStoreTag').textContent = $('storeSelect').value;
+  $('sheetStoreTag').textContent = currentStore().name;
   $('nameInput').value = name;
   $('priceInput').value = price ?? '';
   $('unitPriceInput').value = unitPrice ?? '';
@@ -1137,13 +1311,16 @@ $('submitBtn').onclick = () => {
   if (!isJan && !name){ showToast(t('nameRequired'), true); return; }
   if (!isJan && isNaN(priceVal)){ showToast(t('priceRequired'), true); return; }
   if (quantity === 0){ showToast(t('qtyZeroWarning'), true); return; }
+  const st = currentStore();
+  if (!st.code || !st.active){ showToast(t(FIXED_STORE && !stores.some(x => x.code === FIXED_STORE) ? 'storeUnknown' : 'storeInactive'), true); return; }
   const up = parseFloat($('unitPriceInput').value);
   const priceExTax = isNaN(priceVal) ? null : priceVal;
   const entry = {
     action:'log',
     id: newId(),
     type: isJan ? 'JAN' : 'ラベル',
-    store: $('storeSelect').value,
+    store: st.name,
+    storeCode: st.code,
     jan: isJan ? jan : '',
     name, priceExTax,
     unitPrice: (!isJan && !isNaN(up)) ? up : null,
@@ -1189,7 +1366,6 @@ function renderGasSourceStatus(){
 $('openSettings').onclick = () => {
   $('gasUrlInput').value = localStorage.getItem(LS_KEYS.gasUrl) || '';
   $('tokenInput').value = localStorage.getItem(LS_KEYS.token) || '';
-  $('storeListInput').value = stores.join('\n');
   renderGasSourceStatus();
   $('settingsModal').classList.remove('hidden');
 };
@@ -1222,8 +1398,7 @@ $('saveSettings').onclick = () => {
   const tk = $('tokenInput').value.trim();
   if (tk){ localStorage.setItem(LS_KEYS.token, tk); appToken = tk; }
   else { localStorage.removeItem(LS_KEYS.token); appToken = DEFAULT_APP_TOKEN; }
-  const list = $('storeListInput').value.split('\n').map(s => s.trim()).filter(Boolean);
-  if (list.length > 0){ stores = list; saveStores(); }
+  fetchStoreMaster();
   $('settingsModal').classList.add('hidden');
   renderAll();
   showToast(t('settingsSaved'));
@@ -1248,6 +1423,7 @@ document.querySelectorAll('#langSwitch button').forEach(b => {
 window.addEventListener('online', () => { if (queue.length) retryQueue(); });
 
 applyI18n();
+fetchStoreMaster();
 </script>
 </body>
 </html>

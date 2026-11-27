@@ -32,7 +32,7 @@ TEMPLATES = ROOT / "templates"
 REGISTRY = ROOT / "tools.json"
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,40}$")
 # テンプレートからツールへコピーするファイル(config.js 等の生成物は含めない)
-TEMPLATE_FILES = ["index.html", "icon-192.png", "icon-512.png"]
+TEMPLATE_FILES = ["index.html", "admin.html", "icon-192.png", "icon-512.png"]
 TEMPLATE_DEFAULTS = {
     "haiki-label": {"sheetName": "廃棄記録_ラベル", "modes": ["label", "jan"], "defaultMode": "label", "taxRate": 0.08},
 }
@@ -69,9 +69,10 @@ def js_str(s):
     return "'" + str(s).replace("\\", "\\\\").replace("'", "\\'") + "'"
 
 
-def write_config_js(dst, tid, t):
+def write_config_js(dst, tid, t, url=""):
     cfg = {
         "toolId": tid,
+        "toolUrl": url,
         "appTitle": t["title"],
         "gasUrl": t.get("gasUrl", ""),
         "appToken": t["appToken"],
@@ -94,6 +95,8 @@ def write_code_gs(dst, t):
     code = extract_gas_code(src)
     code = code.replace("var APP_TOKEN = '';", "var APP_TOKEN = " + js_str(t["appToken"]) + ";", 1)
     code = re.sub(r"var SHEET_NAME = '[^']*';", lambda _: "var SHEET_NAME = " + js_str(t["sheetName"]) + ";", code, count=1)
+    seed = "[" + ", ".join(js_str(x) for x in (t.get("stores") or [])) + "]"
+    code = code.replace("var STORE_SEED = [];", "var STORE_SEED = " + seed + ";", 1)
     (dst / "Code.gs").write_text(code + "\n", encoding="utf-8")
 
 
@@ -127,6 +130,7 @@ def write_setup_md(dst, tid, t, url):
         f"# {t['title']} ― スプレッドシート接続手順",
         "",
         f"- ツールURL: {url or '(未公開)'}",
+        f"- 本部画面(店舗名・店舗別URL・QR印刷): {url + 'admin.html' if url else '(未公開)'}",
         f"- 書き込み先シート名: {t['sheetName']}",
         f"- 合言葉: Code.gs と config.js に自動で埋め込み済み(作業不要)",
         "",
@@ -147,6 +151,14 @@ def write_setup_md(dst, tid, t, url):
         "",
         "## 確認",
         "ツールの ⚙設定 →「接続テスト」で「接続OK」と出れば完了です。",
+        "",
+        "## 本部画面",
+        "setup を実行すると、スプレッドシートに「店舗マスタ」と「管理設定」シートができます。",
+        "「管理設定」シートの **本部画面のパスワード** で本部画面にログインし、店舗名の変更・受付停止・店舗別URL/QRの発行ができます。",
+        "スタッフには店舗別URL(末尾が ?store=S01 など)のQRを配ると、店舗の選び間違いが起きません。",
+        "",
+        "## Apps Scriptを更新するとき",
+        "新しい Code.gs を貼り付けて保存 → setup を実行 →「デプロイ」→「デプロイを管理」→ 鉛筆 → バージョン「新しいバージョン」→「デプロイ」(URLは変わりません)。",
     ]
     if not needs_ai:
         lines.insert(lines.index("## 確認"), "(このツールはJANスキャンのみのため、Gemini APIキーは不要です)\n")
@@ -160,10 +172,10 @@ def build_tool(reg, tid, copy_template=True):
     if copy_template:
         for f in TEMPLATE_FILES:
             shutil.copy2(TEMPLATES / t["template"] / f, dst / f)
-    write_config_js(dst, tid, t)
+    url = tool_url(reg, tid)
+    write_config_js(dst, tid, t, url)
     write_code_gs(dst, t)
     write_manifest(dst, tid, t)
-    url = tool_url(reg, tid)
     write_qr(dst, url)
     write_setup_md(dst, tid, t, url)
     return dst, url
@@ -176,8 +188,9 @@ def write_portal(reg):
         status = "接続済み" if t.get("gasUrl") else "スプレッドシート未接続"
         cls = "ok" if t.get("gasUrl") else "warn"
         qr = f'<img src="{tid}/qr.png" alt="QR">' if (ROOT / tid / "qr.png").exists() else ""
-        rows.append(f'''<a class="card" href="{url}">{qr}<div><div class="t">{html.escape(t["title"])}</div>
-<div class="m">{html.escape(tid)} ・ {", ".join(t["modes"])}</div><div class="s {cls}">{status}</div></div></a>''')
+        rows.append(f'''<div class="card"><a href="{url}">{qr}</a><div><a class="t" href="{url}">{html.escape(t["title"])}</a>
+<div class="m">{html.escape(tid)} ・ {", ".join(t["modes"])}</div><div class="s {cls}">{status}</div>
+<a class="adm" href="{tid}/admin.html">本部画面 →</a></div></div>''')
     body = "\n".join(rows) or '<p class="m">まだツールがありません</p>'
     (ROOT / "index.html").write_text(f'''<!DOCTYPE html>
 <html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -187,7 +200,7 @@ body{{margin:0;background:#0A0F0D;color:#EAF2ED;font-family:system-ui,'Noto Sans
 h1{{font-size:18px;margin:0 0 4px}} p.m,.m{{color:#7C9088;font-size:12px}}
 .card{{display:flex;gap:14px;align-items:center;background:#121A16;border:1px solid #213028;border-radius:12px;padding:12px;margin:10px 0;color:inherit;text-decoration:none}}
 .card img{{width:84px;height:84px;border-radius:6px;background:#fff}}
-.t{{font-weight:700;font-size:15px}} .s{{font-size:11px;margin-top:4px;font-family:monospace}}
+.t{{font-weight:700;font-size:15px;color:inherit;text-decoration:none;display:block}} .adm{{font-size:11.5px;color:#7C9088;display:inline-block;margin-top:6px}} .s{{font-size:11px;margin-top:4px;font-family:monospace}}
 .ok{{color:#39FF88}} .warn{{color:#FFB020}}
 </style></head><body>
 <h1>店舗ツール一覧</h1><p class="m">このページは scripts/new_tool.py が自動生成しています。QRをスタッフのスマホで読み取って配布してください。</p>

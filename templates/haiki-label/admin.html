@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>本部画面</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<style>
+  :root{
+    --bg:#E8EDEA; --panel:#FFFFFF; --ink:#16201B; --muted:#6B7A72; --line:#DCE3DF; --line-strong:#16201B;
+    --head:#121A16; --accent:#1F8A4C; --accent-soft:#E3F3E9; --code:#8A6A3B; --warn:#B7791F; --danger:#C0392B;
+    --mono:'JetBrains Mono',monospace; --sans:'Noto Sans JP',system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0; background:var(--bg); color:var(--ink); font-family:var(--sans); font-size:14px;}
+  button{font-family:inherit; cursor:pointer;}
+  header{background:var(--head); color:#fff; padding:12px 20px; display:flex; align-items:baseline; gap:16px; position:sticky; top:0; z-index:20;}
+  header h1{margin:0; font-size:16px; font-weight:700;}
+  header .status{font-size:11.5px; color:#9FB3A8;}
+  header .status.ok{color:#7BE3A4;}
+  header .status.err{color:#FF9A8F;}
+  header .spacer{flex:1;}
+  header .logout{background:transparent; border:1px solid #33433A; color:#C8D6CE; border-radius:6px; padding:5px 10px; font-size:11.5px;}
+  main{max-width:1060px; margin:0 auto; padding:26px 20px 80px;}
+  .top{display:flex; align-items:flex-end; gap:16px; margin-bottom:16px; flex-wrap:wrap;}
+  .top .title{flex:1; min-width:280px;}
+  .top h2{margin:0 0 6px; font-size:20px;}
+  .top p{margin:0; color:var(--muted); font-size:12px; line-height:1.7; max-width:520px;}
+  .btn{background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:9px 14px; font-size:12.5px; font-weight:500; color:var(--ink);}
+  .btn:hover{border-color:#B9C5BF;}
+  .btn.primary{background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700;}
+  .btn.small{padding:5px 10px; font-size:11.5px;}
+  .btn:disabled{opacity:.45; cursor:default;}
+  .table-wrap{background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow-x:auto;}
+  table{width:100%; border-collapse:collapse; min-width:880px;}
+  th{text-align:left; font-size:11.5px; font-weight:500; color:var(--ink); padding:12px 10px; border-bottom:2px solid var(--line-strong); white-space:nowrap;}
+  th.num, td.num{text-align:right;}
+  td{padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:middle;}
+  tr:last-child td{border-bottom:none;}
+  tr.inactive td{background:#F6F7F6;}
+  tr.inactive .name-input{color:var(--muted);}
+  .order{display:flex; gap:4px;}
+  .order button{width:22px; height:22px; border:1px solid var(--line); background:#fff; border-radius:4px; font-size:9px; color:#40504A; padding:0;}
+  .order button:disabled{opacity:.3; cursor:default;}
+  .code{font-family:var(--mono); font-weight:700; color:var(--code); font-size:12.5px;}
+  .name-input{width:100%; min-width:180px; border:1px solid transparent; background:transparent; border-radius:5px; padding:6px 8px; font-size:13.5px; font-family:inherit; color:var(--ink);}
+  .name-input:hover{border-color:var(--line);}
+  .name-input:focus{outline:none; border-color:var(--accent); background:#fff;}
+  .toggle{display:inline-flex; align-items:center; gap:7px; cursor:pointer; user-select:none; font-size:12px; white-space:nowrap;}
+  .toggle .track{width:34px; height:19px; border-radius:10px; background:#C9D1CD; position:relative; transition:background .15s;}
+  .toggle .track::after{content:''; position:absolute; top:2px; left:2px; width:15px; height:15px; border-radius:50%; background:#fff; transition:left .15s;}
+  .toggle.on .track{background:var(--accent);}
+  .toggle.on .track::after{left:17px;}
+  .count{font-family:var(--mono); color:#A7B2AC; font-size:12.5px;}
+  .count.has{color:var(--ink); font-weight:700;}
+  .url{font-family:var(--mono); font-size:11px; color:#40504A; max-width:170px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:inline-block; vertical-align:middle;}
+  .url-cell{white-space:nowrap;}
+  .url-cell .btn{margin-left:6px;}
+  .new-badge{font-size:10px; color:var(--warn); margin-left:6px;}
+  .footer-row{display:flex; justify-content:space-between; align-items:center; margin-top:14px; gap:10px; flex-wrap:wrap;}
+  .hint{color:var(--muted); font-size:11.5px;}
+  .savebar{position:fixed; left:0; right:0; bottom:0; background:var(--head); color:#fff; padding:12px 20px; display:none; align-items:center; justify-content:center; gap:14px; z-index:30;}
+  .savebar.show{display:flex;}
+  .savebar span{font-size:13px;}
+  .savebar .btn{border-color:#33433A;}
+  .savebar .discard{background:transparent; color:#C8D6CE;}
+  /* login */
+  .login{max-width:380px; margin:80px auto; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:26px;}
+  .login h2{margin:0 0 6px; font-size:18px;}
+  .login p{color:var(--muted); font-size:12px; line-height:1.7; margin:0 0 16px;}
+  .login input{width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:6px; font-size:14px; font-family:var(--mono); margin-bottom:12px;}
+  .login input:focus{outline:none; border-color:var(--accent);}
+  .login .btn{width:100%;}
+  .msg{font-size:12px; color:var(--danger); min-height:18px; margin-bottom:6px;}
+  /* modal */
+  .modal-bg{position:fixed; inset:0; background:rgba(18,26,22,.55); display:none; align-items:center; justify-content:center; z-index:50; padding:16px;}
+  .modal-bg.show{display:flex;}
+  .modal{background:#fff; border-radius:10px; padding:22px; text-align:center; max-width:360px; width:100%;}
+  .modal h3{margin:0 0 2px; font-size:17px;}
+  .modal .code{display:block; margin-bottom:12px;}
+  .modal .qr{display:flex; justify-content:center; margin:6px 0 10px;}
+  .modal .qr img{width:240px; height:240px; image-rendering:pixelated;}
+  .modal .u{font-family:var(--mono); font-size:10.5px; color:var(--muted); word-break:break-all; margin-bottom:14px;}
+  .modal .actions{display:flex; gap:8px; justify-content:center;}
+  #toast{position:fixed; left:50%; bottom:70px; transform:translateX(-50%); background:var(--head); color:#fff; padding:10px 16px; border-radius:8px; font-size:12.5px; opacity:0; pointer-events:none; transition:opacity .2s; z-index:60;}
+  #toast.show{opacity:1;}
+  #toast.err{background:var(--danger);}
+  #printArea{display:none;}
+  @media print{
+    @page{size:A4; margin:10mm;}
+    body{background:#fff;}
+    header, main, .savebar, .modal-bg, #toast, .login{display:none !important;}
+    #printArea{display:grid !important; grid-template-columns:repeat(3, 1fr); gap:6mm;}
+    .pcard{border:1px solid #999; border-radius:3mm; padding:5mm 4mm; text-align:center; break-inside:avoid;}
+    .pcard .t{font-size:9pt; color:#555;}
+    .pcard .n{font-size:13pt; font-weight:700; margin:1mm 0;}
+    .pcard .c{font-family:var(--mono); font-size:9pt; color:#8A6A3B;}
+    .pcard img{width:42mm; height:42mm; image-rendering:pixelated; margin:2mm 0;}
+    .pcard .u{font-family:var(--mono); font-size:6pt; color:#666; word-break:break-all;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1 id="hTitle">本部画面</h1>
+  <span class="status" id="connStatus">未接続</span>
+  <span class="spacer"></span>
+  <button class="logout" id="logoutBtn" style="display:none;">ログアウト</button>
+</header>
+
+<!-- login -->
+<div class="login" id="loginBox" style="display:none;">
+  <h2>本部画面にログイン</h2>
+  <p>パスワードは、このツールのスプレッドシートの「管理設定」シートに記載されています(Apps Scriptで setup を実行すると発行されます)。</p>
+  <div class="msg" id="loginMsg"></div>
+  <input type="password" id="pwInput" placeholder="パスワード" autocomplete="current-password">
+  <button class="btn primary" id="loginBtn">ログイン</button>
+</div>
+
+<main id="mainBox" style="display:none;">
+  <div class="top">
+    <div class="title">
+      <h2>店舗マスタ</h2>
+      <p>ここで変えた店舗名は、各店舗のツールを次に開いたときに反映されます。過去の記録は店舗コードで集計できるので、店名を変えても数字は途切れません。使わなくなった店舗は「停止」にしてください(記録は残ります)。</p>
+    </div>
+    <button class="btn" id="reloadBtn">最新を読み込む</button>
+    <button class="btn" id="printBtn">QRコードを印刷</button>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th>並び</th><th>店舗コード</th><th>店舗名</th><th>状態</th>
+        <th class="num">本日</th><th class="num">7日間</th><th>店舗用URL</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <div class="footer-row">
+    <button class="btn" id="addBtn">＋ 店舗を追加</button>
+    <span class="hint" id="countHint"></span>
+  </div>
+</main>
+
+<div class="savebar" id="saveBar">
+  <span id="saveBarText">未保存の変更があります</span>
+  <button class="btn discard" id="discardBtn">取り消す</button>
+  <button class="btn primary" id="saveBtn">変更を保存</button>
+</div>
+
+<div class="modal-bg" id="qrModal">
+  <div class="modal">
+    <h3 id="qrName"></h3>
+    <span class="code" id="qrCode"></span>
+    <div class="qr" id="qrImg"></div>
+    <div class="u" id="qrUrl"></div>
+    <div class="actions">
+      <button class="btn" id="qrDownload">画像を保存</button>
+      <button class="btn" id="qrClose">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<div id="printArea"></div>
+<div id="toast"></div>
+
+<script src="config.js"></script>
+<script>
+const CFG = window.APP_CONFIG || {};
+const GAS_URL = CFG.gasUrl || '';
+const TOOL_URL = CFG.toolUrl || location.href.replace(/admin\.html.*$/, '');
+const TITLE = (typeof CFG.appTitle === 'string' ? CFG.appTitle : (CFG.appTitle && CFG.appTitle.ja)) || '廃棄ロス管理';
+const PW_KEY = 'st_admin_pw_' + (CFG.toolId || 'tool');
+
+let password = '';
+let saved = [];     // サーバーにある状態
+let stores = [];    // 編集中の状態
+let counts = {};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const storeUrl = code => TOOL_URL + '?store=' + encodeURIComponent(code);
+
+document.title = TITLE + ' 本部画面';
+$('hTitle').textContent = TITLE + ' 本部画面';
+
+function toast(msg, err){
+  const el = $('toast'); el.textContent = msg; el.classList.toggle('err', !!err); el.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2600);
+}
+function setStatus(text, cls){ const el = $('connStatus'); el.textContent = text; el.className = 'status ' + (cls || ''); }
+
+async function api(op, extra){
+  if (!GAS_URL) throw Object.assign(new Error('このツールはまだスプレッドシートに接続されていません'), { code:'nourl' });
+  // 古いApps Scriptに送ると記録として書き込まれてしまうため、先にバージョンを確認する
+  if (!api.checked){
+    const r = await fetch(GAS_URL).then(r => r.json()).catch(() => null);
+    if (!r) throw Object.assign(new Error('スプレッドシートに接続できません'), { code:'net' });
+    if (!r.version || r.version < 3) throw Object.assign(new Error('Apps Scriptが古いバージョンです。最新の Code.gs を貼り直し、setup を実行して「新しいバージョン」でデプロイしてください'), { code:'old' });
+    api.checked = true;
+  }
+  const res = await fetch(GAS_URL, { method:'POST', body: JSON.stringify(Object.assign({ action:'admin', op, password }, extra || {})) });
+  const json = await res.json();
+  if (json.result !== 'success') throw Object.assign(new Error(json.message || 'エラー'), { code: json.code });
+  return json;
+}
+
+function apply(json){
+  saved = json.stores.map(s => ({ code:s.code, name:s.name, active:s.active }));
+  stores = saved.map(s => Object.assign({}, s));
+  counts = json.counts || {};
+  render();
+  setStatus('スプレッドシートに接続済み', 'ok');
+}
+
+async function login(pw){
+  password = pw;
+  $('loginMsg').textContent = '';
+  $('loginBtn').disabled = true;
+  try{
+    const json = await api('list');
+    try{ localStorage.setItem(PW_KEY, pw); }catch(_){}
+    $('loginBox').style.display = 'none';
+    $('mainBox').style.display = 'block';
+    $('logoutBtn').style.display = 'inline-block';
+    apply(json);
+  }catch(err){
+    password = '';
+    try{ localStorage.removeItem(PW_KEY); }catch(_){}
+    showLogin(err.message);
+  }finally{
+    $('loginBtn').disabled = false;
+  }
+}
+
+function showLogin(msg){
+  $('mainBox').style.display = 'none';
+  $('loginBox').style.display = 'block';
+  $('logoutBtn').style.display = 'none';
+  $('loginMsg').textContent = msg || '';
+  setStatus(GAS_URL ? '未ログイン' : 'スプレッドシート未接続', GAS_URL ? '' : 'err');
+}
+
+function isDirty(){ return JSON.stringify(stores) !== JSON.stringify(saved); }
+function updateSaveBar(){ $('saveBar').classList.toggle('show', isDirty()); }
+
+function render(){
+  const savedCodes = new Set(saved.map(s => s.code));
+  $('rows').innerHTML = stores.map((s, i) => {
+    const c = counts[s.code] || { today:0, week:0 };
+    const isNew = !savedCodes.has(s.code);
+    return `<tr class="${s.active ? '' : 'inactive'}" data-i="${i}">
+      <td><div class="order"><button data-act="up" ${i === 0 ? 'disabled' : ''}>▲</button><button data-act="down" ${i === stores.length - 1 ? 'disabled' : ''}>▼</button></div></td>
+      <td><span class="code">${esc(s.code)}</span>${isNew ? '<span class="new-badge">未保存</span>' : ''}</td>
+      <td><input class="name-input" data-act="name" value="${esc(s.name)}" maxlength="40"></td>
+      <td><span class="toggle ${s.active ? 'on' : ''}" data-act="toggle"><span class="track"></span>${s.active ? '受付中' : '停止'}</span></td>
+      <td class="num"><span class="count ${c.today ? 'has' : ''}">${c.today}</span></td>
+      <td class="num"><span class="count ${c.week ? 'has' : ''}">${c.week}</span></td>
+      <td class="url-cell"><span class="url" title="${esc(storeUrl(s.code))}">${esc(storeUrl(s.code))}</span><button class="btn small" data-act="copy" ${isNew ? 'disabled' : ''}>コピー</button><button class="btn small" data-act="qr" ${isNew ? 'disabled' : ''}>QR</button></td>
+    </tr>`;
+  }).join('');
+  const active = stores.filter(s => s.active).length;
+  $('countHint').textContent = `全${stores.length}店舗(受付中 ${active} / 停止 ${stores.length - active})`;
+  updateSaveBar();
+}
+
+$('rows').addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const i = Number(el.closest('tr').dataset.i); const act = el.dataset.act;
+  if (act === 'up' && i > 0){ [stores[i-1], stores[i]] = [stores[i], stores[i-1]]; render(); }
+  else if (act === 'down' && i < stores.length - 1){ [stores[i+1], stores[i]] = [stores[i], stores[i+1]]; render(); }
+  else if (act === 'toggle'){ stores[i].active = !stores[i].active; render(); }
+  else if (act === 'copy'){ navigator.clipboard.writeText(storeUrl(stores[i].code)).then(() => toast('URLをコピーしました')); }
+  else if (act === 'qr'){ openQr(stores[i]); }
+});
+$('rows').addEventListener('input', e => {
+  if (e.target.dataset.act !== 'name') return;
+  stores[Number(e.target.closest('tr').dataset.i)].name = e.target.value;
+  updateSaveBar();
+});
+
+function nextCode(){
+  let max = 0;
+  stores.forEach(s => { const m = /^S(\d+)$/.exec(s.code); if (m) max = Math.max(max, Number(m[1])); });
+  return 'S' + String(max + 1).padStart(2, '0');
+}
+$('addBtn').onclick = () => {
+  stores.push({ code: nextCode(), name: '新しい店舗', active: true });
+  render();
+  const inputs = document.querySelectorAll('.name-input');
+  const last = inputs[inputs.length - 1]; last.focus(); last.select();
+};
+
+$('saveBtn').onclick = async () => {
+  const bad = stores.find(s => !s.name.trim());
+  if (bad){ toast(bad.code + ' の店舗名が空です', true); return; }
+  $('saveBtn').disabled = true; $('saveBarText').textContent = '保存中…';
+  try{
+    apply(await api('save', { stores: stores.map(s => ({ code:s.code, name:s.name.trim(), active:s.active })) }));
+    toast('保存しました。各店舗のツールは次に開いたときに反映されます');
+  }catch(err){
+    toast(err.message, true);
+    if (err.code === 'unauthorized') showLogin(err.message);
+  }finally{
+    $('saveBtn').disabled = false; $('saveBarText').textContent = '未保存の変更があります';
+  }
+};
+$('discardBtn').onclick = () => { stores = saved.map(s => Object.assign({}, s)); render(); };
+
+$('reloadBtn').onclick = async () => {
+  if (isDirty() && !confirmDiscard()) return;
+  try{ apply(await api('list')); toast('最新の状態を読み込みました'); }
+  catch(err){ toast(err.message, true); if (err.code === 'unauthorized') showLogin(err.message); }
+};
+function confirmDiscard(){ return window.confirm('未保存の変更を破棄して読み込みますか?'); }
+
+/* ---- QR ---- */
+function qrDataUrl(text, cell){
+  const q = qrcode(0, 'M'); q.addData(text); q.make();
+  return q.createDataURL(cell || 8, 4);
+}
+let qrCurrent = null;
+function openQr(s){
+  qrCurrent = s;
+  $('qrName').textContent = s.name;
+  $('qrCode').textContent = s.code;
+  $('qrUrl').textContent = storeUrl(s.code);
+  $('qrImg').innerHTML = `<img src="${qrDataUrl(storeUrl(s.code), 8)}" alt="QR">`;
+  $('qrModal').classList.add('show');
+}
+$('qrClose').onclick = () => $('qrModal').classList.remove('show');
+$('qrModal').onclick = e => { if (e.target.id === 'qrModal') $('qrModal').classList.remove('show'); };
+$('qrDownload').onclick = () => {
+  if (!qrCurrent) return;
+  const a = document.createElement('a');
+  a.href = qrDataUrl(storeUrl(qrCurrent.code), 10);
+  a.download = `QR_${qrCurrent.code}_${qrCurrent.name}.gif`;
+  a.click();
+};
+$('printBtn').onclick = () => {
+  if (isDirty()){ toast('先に変更を保存してください', true); return; }
+  const list = saved.filter(s => s.active);
+  if (!list.length){ toast('受付中の店舗がありません', true); return; }
+  $('printArea').innerHTML = list.map(s => `<div class="pcard">
+    <div class="t">${esc(TITLE)}</div><div class="n">${esc(s.name)}</div><div class="c">${esc(s.code)}</div>
+    <img src="${qrDataUrl(storeUrl(s.code), 6)}" alt=""><div class="u">${esc(storeUrl(s.code))}</div></div>`).join('');
+  setTimeout(() => window.print(), 100);
+};
+
+/* ---- misc ---- */
+$('loginBtn').onclick = () => { const pw = $('pwInput').value.trim(); if (pw) login(pw); };
+$('pwInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').click(); });
+$('logoutBtn').onclick = () => { try{ localStorage.removeItem(PW_KEY); }catch(_){} password = ''; $('pwInput').value = ''; showLogin(); };
+window.addEventListener('beforeunload', e => { if (isDirty()){ e.preventDefault(); e.returnValue = ''; } });
+
+(function init(){
+  if (typeof qrcode === 'undefined') console.warn('QRライブラリを読み込めませんでした');
+  let pw = ''; try{ pw = localStorage.getItem(PW_KEY) || ''; }catch(_){}
+  if (!GAS_URL){ showLogin('このツールはまだスプレッドシートに接続されていません'); return; }
+  if (pw) login(pw); else showLogin();
+})();
+</script>
+</body>
+</html>
