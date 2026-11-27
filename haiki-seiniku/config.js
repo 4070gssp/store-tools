@@ -3,7 +3,7 @@
 window.APP_CONFIG = {
   "toolId": "haiki-seiniku",
   "appTitle": "精肉 廃棄ロス管理",
-  "gasUrl": "",
+  "gasUrl": "https://script.google.com/macros/s/AKfycbziMiqbcYh6SGoOFKrW2VxmtdrHfjzbfb50VtqbbfI7T8FltD1hqgagfn-3xM__iUARPA/exec",
   "appToken": "4qNAzmCdYeZZ43cxUbubeSBq",
   "storagePrefix": "st_haiki_seiniku",
   "sheetName": "廃棄記録_ラベル",
