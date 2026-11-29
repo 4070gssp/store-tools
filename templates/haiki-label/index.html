@@ -279,7 +279,9 @@
       <button class="alt-btn only-label" id="pickPhotoBtn" data-i18n="pickPhotoBtn">写真から読み取る</button>
       <button class="alt-btn" id="manualBtn" data-i18n="manualBtn">手入力する</button>
     </div>
-    <input type="file" id="fileInput" accept="image/*" capture="environment" style="display:none;">
+    <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none;">
+    <input type="file" id="fileInput" accept="image/*" style="display:none;">
+    <div class="only-label" style="margin-top:10px; font-family:var(--font-mono); font-size:10.5px; color:var(--muted-dim); line-height:1.6; text-align:center;" data-i18n="photoTip">ラベルだけが画面いっぱいに写るよう近づき、ピントが合ってから撮影してください</div>
   </div>
 
   <section class="log">
@@ -432,7 +434,7 @@ const DEFAULT_STORES = (Array.isArray(CFG.stores) && CFG.stores.length) ? CFG.st
 const LS_P = CFG.storagePrefix || 'haikiL';
 const LS_KEYS = { gasUrl:LS_P+'_gas_url', stores:LS_P+'_stores', selectedStore:LS_P+'_selected_store', logs:LS_P+'_logs', queue:LS_P+'_queue', lang:LS_P+'_lang', mode:LS_P+'_mode', token:LS_P+'_token' };
 const ENABLED_MODES = (Array.isArray(CFG.modes) && CFG.modes.length) ? CFG.modes.filter(m => m === 'label' || m === 'jan') : ['label','jan'];
-const MAX_IMAGE_SIDE = 1600;   // 送信前に縮小する長辺(px)
+const MAX_IMAGE_SIDE = 2048;   // 送信前に縮小する長辺(px)。小さい文字が潰れないよう大きめ
 const TAX_RATE = (typeof CFG.taxRate === 'number') ? CFG.taxRate : 0.08;         // 税込表示しかない場合の逆算用(食品の軽減税率)
 
 /* ============================================================
@@ -444,6 +446,7 @@ const translations = {
     tokenLabel:"合言葉(APP_TOKEN)", tokenHint:"この端末だけに保存されます。空欄ならコードの既定値を使います",
     unauthorized:"合言葉が違うため拒否されました。⚙設定を確認してください(記録は未送信に保存済み)",
     serverError:m=>`スプレッドシート側でエラー: ${m}(記録は未送信に保存済み)`,
+    photoTip:"ラベルだけが画面いっぱいに写るよう近づき、ピントが合ってから撮影してください", noteError:m=>`原因: ${m}`, noteBlurry:"文字を読み取れませんでした。ラベルに近づき、ピントを合わせて撮り直してください", pingOkJan:"接続OK ✓", pingAiFail:m=>`接続OK。ただしAI読取でエラー: ${m}`,
     pingBtn:"> 接続テスト", pingOk:"接続OK ✓(AI読取も利用可)", pingOkNoAi:"接続OK。ただしGEMINI_API_KEYが未設定のためラベル読取は使えません", pingFail:"接続できません。URLとデプロイ設定(アクセス:全員)を確認してください",
     modeLabel:"ラベル読取", modeLabelSub:"インストア / AI読取", modeJan:"JANスキャン", modeJanSub:"メーカーJAN / AI不使用",
     scanTitleJan:"JANをスキャン", scanHintJan:"枠内にバーコードを合わせてください",
@@ -500,6 +503,7 @@ const translations = {
     tokenLabel:"Passphrase (APP_TOKEN)", tokenHint:"Saved only on this device. If blank, the default in the code is used",
     unauthorized:"Rejected: wrong passphrase. Check Settings (record saved as pending)",
     serverError:m=>`Spreadsheet error: ${m} (record saved as pending)`,
+    photoTip:"Get close so the label fills the screen, and shoot once it is in focus", noteError:m=>`Reason: ${m}`, noteBlurry:"Couldn't read the text. Move closer, focus and retake", pingOkJan:"Connected ✓", pingAiFail:m=>`Connected, but AI reading failed: ${m}`,
     pingBtn:"> Connection test", pingOk:"Connected ✓ (AI reading available)", pingOkNoAi:"Connected, but GEMINI_API_KEY is not set, so label reading is unavailable", pingFail:"Can't connect. Check the URL and deployment (access: Anyone)",
     modeLabel:"Label read", modeLabelSub:"In-store / AI", modeJan:"JAN scan", modeJanSub:"Maker JAN / no AI",
     scanTitleJan:"Scan JAN", scanHintJan:"Align the barcode inside the frame",
@@ -556,6 +560,7 @@ const translations = {
     tokenLabel:"Mật khẩu (APP_TOKEN)", tokenHint:"Chỉ lưu trên thiết bị này. Để trống sẽ dùng giá trị mặc định trong mã",
     unauthorized:"Bị từ chối do sai mật khẩu. Hãy kiểm tra Cài đặt (đã lưu vào mục chưa gửi)",
     serverError:m=>`Lỗi bảng tính: ${m} (đã lưu vào mục chưa gửi)`,
+    photoTip:"Đưa máy lại gần để nhãn chiếm đầy màn hình, chụp khi đã lấy nét", noteError:m=>`Nguyên nhân: ${m}`, noteBlurry:"Không đọc được chữ. Hãy lại gần, lấy nét và chụp lại", pingOkJan:"Kết nối OK ✓", pingAiFail:m=>`Kết nối OK, nhưng đọc bằng AI bị lỗi: ${m}`,
     pingBtn:"> Kiểm tra kết nối", pingOk:"Kết nối OK ✓ (có thể đọc bằng AI)", pingOkNoAi:"Kết nối OK, nhưng chưa đặt GEMINI_API_KEY nên không đọc nhãn được", pingFail:"Không kết nối được. Kiểm tra URL và cài đặt triển khai (truy cập: Bất kỳ ai)",
     modeLabel:"Đọc nhãn", modeLabelSub:"Mã nội bộ / AI", modeJan:"Quét JAN", modeJanSub:"JAN nhà SX / không AI",
     scanTitleJan:"Quét JAN", scanHintJan:"Đưa mã vạch vào trong khung hình",
@@ -632,21 +637,26 @@ var APP_TOKEN = ''; // 合言葉。ツール作成時に自動で入ります(�
 var STORE_SEED = []; // 店舗マスタの初期値(ツール作成時に自動で入ります。空ならA店〜W店)
 var MASTER_SHEET = '店舗マスタ';
 var ADMIN_SHEET = '管理設定';
-var VERSION = 3;
+var VERSION = 4;
 var HEADERS = ['日時', '店舗', '区分', 'JAN', '商品名', '税抜価格', 'グラム単価', '単価基準', '数量', '廃棄額(税抜)', '店舗コード'];
-var GEMINI_MODEL = 'gemini-2.5-flash'; // 必要に応じて新しいモデル名に変更
+// 先頭のモデルから試し、商品名か価格が読めなければ次のモデルで読み直す(安いモデル→高精度モデル)
+// ※Gemini 2.5 系は新規ユーザーには提供停止のため使わない
+var GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
 
 var PROMPT =
-  'この画像は日本のスーパーの商品ラベル(惣菜・精肉・鮮魚などの値札シールや棚札)です。' +
-  '印字内容を読み取り、次のキーを持つJSONだけを返してください。説明文は不要です。\n' +
-  'name: 商品名(品名)。改行は半角スペースに置き換える。読めなければ null\n' +
-  'priceExTax: 税抜(本体)価格の数値。記載がなければ null\n' +
-  'priceInTax: 税込価格の数値。記載がなければ null\n' +
-  'unitPrice: グラム単価の数値(例「100g当り 198円」なら 198)。記載がなければ null\n' +
-  'unitBasis: グラム単価の基準量。"100g" "10g" "1g" "1kg" のいずれか。記載がなければ null\n' +
-  'weight: 内容量(g)の数値。記載がなければ null\n' +
-  'discountedPrice: 値引シールが貼られている場合の値引後価格の数値。なければ null\n' +
-  '価格は値引前の元の印字価格を使い、数値はカンマや円記号を除いた数字のみにしてください。';
+  'あなたは日本のスーパーの商品ラベル(惣菜・精肉・鮮魚・青果の値札シール、棚札)を読み取る係です。' +
+  '画像のラベルの印字を正確に読み、次のキーを持つJSONオブジェクトを1つだけ返してください。説明文は不要です。\n' +
+  '- name: 商品名。「品名」「名称」欄、またはラベルで一番大きい商品名の文字。産地・部位・用途も商品名に含まれていれば含める(例「国産豚ロース生姜焼用」)。改行は半角スペースに。読めなければ null\n' +
+  '- priceExTax: 税抜価格の数値。「本体価格」「税抜」「価格(税抜)」の金額\n' +
+  '- priceInTax: 税込価格の数値。「税込」「お支払い金額」「税込価格」の金額\n' +
+  '  ※金額が1つだけで税込/税抜の表記が無い場合は priceExTax に入れる\n' +
+  '- unitPrice: グラム単価の数値(「100g当り」「100gあたり」「100g当(円)」の欄の金額)\n' +
+  '- unitBasis: unitPrice の基準量。"100g" "10g" "1g" "1kg" のいずれか\n' +
+  '- weight: 内容量・正味量(g)の数値。kgならgに換算\n' +
+  '- discountedPrice: 「半額」「○円引」「○%引」などの値引シールがある場合の値引後価格。計算できなければ null\n' +
+  '記載が無い項目は null。価格は値引シールより下にある元の印字価格を使う。' +
+  '数値はカンマ・円記号・単位を除いた半角数字のみ。消費期限・加工日・保存方法・バーコードの数字は価格と取り違えないこと。' +
+  '画像にラベルが写っていない、またはピンボケで読めない場合は全項目 null。';
 
 function doPost(e) {
   try {
@@ -657,8 +667,10 @@ function doPost(e) {
       return json_({ result: 'error', code: 'unauthorized', message: 'unauthorized' });
     }
     if (data.action === 'ping') {
-      return json_({ result: 'success', sheet: SHEET_NAME,
-        gemini: !!PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY') });
+      var hasKey = !!PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
+      var ai = hasKey && data.testAi ? testGemini_() : null;
+      return json_({ result: 'success', version: VERSION, sheet: SHEET_NAME, gemini: hasKey,
+        aiOk: ai ? ai.ok : null, aiModel: ai && ai.model, aiError: ai && ai.error });
     }
     if (data.action === 'ocr') {
       return json_({ result: 'success', label: readLabel_(data.image, data.mimeType || 'image/jpeg') });
@@ -707,30 +719,74 @@ function writeRow_(d) {
 }
 
 function readLabel_(b64, mime) {
-  var key = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
-  if (!key) throw new Error('GEMINI_API_KEY が未設定です');
-  var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + GEMINI_MODEL + ':generateContent';
-  var payload = {
-    contents: [{ parts: [ { text: PROMPT }, { inline_data: { mime_type: mime, data: b64 } } ] }],
-    generationConfig: {
-      temperature: 0,
-      responseMimeType: 'application/json',
-      // 思考(thinking)をオフにして料金を抑える。精度が足りなければこの行を削除
-      thinkingConfig: { thinkingBudget: 0 }
+  var key = geminiKey_();
+  var best = null, lastErr = null;
+  for (var i = 0; i < GEMINI_MODELS.length; i++) {
+    try {
+      var r = callGemini_(GEMINI_MODELS[i], key, [{ text: PROMPT }, { inline_data: { mime_type: mime, data: b64 } }], true);
+      if (Object.prototype.toString.call(r) === '[object Array]') r = r[0] || {};
+      r._model = GEMINI_MODELS[i];
+      var hasPrice = r.priceExTax !== null && r.priceExTax !== undefined || r.priceInTax !== null && r.priceInTax !== undefined;
+      if (r.name && hasPrice) return r;
+      if (!best || (!best.name && r.name)) best = r;
+    } catch (err) {
+      lastErr = err;
     }
-  };
-  var res = UrlFetchApp.fetch(url, {
-    method: 'post', contentType: 'application/json',
-    headers: { 'x-goog-api-key': key.trim() },
-    payload: JSON.stringify(payload), muteHttpExceptions: true
-  });
-  if (res.getResponseCode() !== 200) {
-    throw new Error('Gemini API error ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 300));
   }
-  var body = JSON.parse(res.getContentText());
-  var text = body.candidates[0].content.parts[0].text;
-  text = text.replace(/^\s*` + '```' + String.raw`(json)?/i, '').replace(/` + '```' + String.raw`\s*$/, '');
+  if (best) return best;
+  throw lastErr || new Error('読み取れませんでした');
+}
+
+function geminiKey_() {
+  var key = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
+  if (!key) throw new Error('GEMINI_API_KEY が未設定です(Apps Scriptのスクリプト プロパティに登録してください)');
+  return key.trim();
+}
+
+function callGemini_(model, key, parts, asJson) {
+  var gen = { temperature: 0, thinkingConfig: { thinkingLevel: 'low' } };
+  if (asJson) gen.responseMimeType = 'application/json';
+  var post = function () {
+    return UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+      method: 'post', contentType: 'application/json',
+      headers: { 'x-goog-api-key': key },
+      payload: JSON.stringify({ contents: [{ parts: parts }], generationConfig: gen }),
+      muteHttpExceptions: true
+    });
+  };
+  var res = post();
+  // 思考レベルの指定に未対応のモデルなら、指定を外して1回だけ再試行
+  if (res.getResponseCode() === 400 && /thinking/i.test(res.getContentText())) {
+    delete gen.thinkingConfig;
+    res = post();
+  }
+  var code = res.getResponseCode();
+  var body;
+  try { body = JSON.parse(res.getContentText()); } catch (e) { body = null; }
+  if (code !== 200) {
+    var msg = body && body.error && body.error.message ? body.error.message : res.getContentText().slice(0, 200);
+    throw new Error(model + ' (' + code + '): ' + msg);
+  }
+  var cand = body && body.candidates && body.candidates[0];
+  if (!cand || !cand.content || !cand.content.parts) {
+    throw new Error(model + ': 応答が空です(' + (cand && cand.finishReason || (body && body.promptFeedback && body.promptFeedback.blockReason) || 'unknown') + ')');
+  }
+  var text = cand.content.parts.filter(function (p) { return p.text && !p.thought; }).map(function (p) { return p.text; }).join('');
+  if (!asJson) return text;
+  text = text.replace(/^\s*` + '```' + String.raw`(json)?/i, '').replace(/` + '```' + String.raw`\s*$/, '').trim();
   return JSON.parse(text);
+}
+
+// 接続テスト用:APIキーとモデルが使えるかを小さな呼び出しで確認
+function testGemini_() {
+  var key;
+  try { key = geminiKey_(); } catch (e) { return { ok: false, error: 'GEMINI_API_KEY が未設定です' }; }
+  var errors = [];
+  for (var i = 0; i < GEMINI_MODELS.length; i++) {
+    try { callGemini_(GEMINI_MODELS[i], key, [{ text: 'OK とだけ返してください' }], false); return { ok: true, model: GEMINI_MODELS[i] }; }
+    catch (e) { errors.push(String(e.message || e)); }
+  }
+  return { ok: false, error: errors.join(' / ').slice(0, 300) };
 }
 
 // GET:動作確認と、ツール起動時の店舗マスタ取得(書き込みは一切しない)
@@ -863,7 +919,12 @@ function setup() {
   var pw = adminPassword_();
   UrlFetchApp.fetch('https://www.google.com', { muteHttpExceptions: true }); // 外部通信の権限を承認させる
   var key = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
-  Logger.log(key ? 'OK: GEMINI_API_KEY 設定済み' : '注意: GEMINI_API_KEY が未設定です(JANスキャンだけなら不要)');
+  if (key) {
+    var t = testGemini_();
+    Logger.log(t.ok ? 'OK: Gemini 接続確認済み(' + t.model + ')' : '注意: Gemini の呼び出しに失敗: ' + t.error);
+  } else {
+    Logger.log('注意: GEMINI_API_KEY が未設定です(JANスキャンだけなら不要)');
+  }
   Logger.log('本部画面のパスワード: ' + pw + '(シート「' + ADMIN_SHEET + '」にも記載)');
 }
 
@@ -1102,7 +1163,7 @@ function drawScaled(src, w, h){
   c.width = Math.round(w * scale);
   c.height = Math.round(h * scale);
   c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
-  return c.toDataURL('image/jpeg', 0.85);
+  return c.toDataURL('image/jpeg', 0.9);
 }
 
 function fileToDataUrl(file){
@@ -1158,7 +1219,7 @@ async function analyze(dataUrl){
   }catch(err){
     console.error(err);
     showToast(err && err.code === 'unauthorized' ? t('unauthorized') : t('ocrFailed'), true);
-    openSheet(null, dataUrl);
+    openSheet(null, dataUrl, err && err.message);
   }finally{
     $('busy').classList.add('hidden');
   }
@@ -1189,14 +1250,14 @@ function openJanSheet(code){
   $('resultSheet').classList.remove('hidden');
 }
 
-function openSheet(label, dataUrl){
+function openSheet(label, dataUrl, errMsg){
   currentType = 'label';
   $('janInput').value = '';
   const notes = [];
   let name = '', price = null, unitPrice = null, basis = '100g';
 
   if (label === undefined){ notes.push(t('noteManual')); }
-  else if (label === null){ notes.push(t('noteNothing')); }
+  else if (label === null){ notes.push(t('noteNothing')); if (errMsg) notes.push(t('noteError', errMsg)); }
   else {
     name = (label.name || '').trim();
     price = toNum(label.priceExTax);
@@ -1213,7 +1274,7 @@ function openSheet(label, dataUrl){
     if (w !== null) notes.push(t('noteWeight', w));
     const disc = toNum(label.discountedPrice);
     if (disc !== null) notes.push(t('noteDiscount', disc));
-    if (!name && price === null) notes.push(t('noteNothing'));
+    if (!name && price === null) notes.push(t('noteBlurry'));
   }
 
   const thumb = $('thumb');
@@ -1334,8 +1395,11 @@ $('submitBtn').onclick = () => {
   submitEntry(entry);
 };
 
-$('rescanBtn').onclick = () => { $('resultSheet').classList.add('hidden'); openCamera(); };
-$('startScanBtn').onclick = openCamera;
+$('rescanBtn').onclick = () => { $('resultSheet').classList.add('hidden'); $('startScanBtn').click(); };
+$('startScanBtn').onclick = () => {
+  if (mode === 'label') $('cameraInput').click();   // 端末標準カメラ:高解像度・オートフォーカスで文字が読みやすい
+  else openCamera();
+};
 $('closeScanBtn').onclick = closeCamera;
 $('shutterBtn').onclick = () => {
   const dataUrl = captureFrame();
@@ -1344,6 +1408,7 @@ $('shutterBtn').onclick = () => {
   if (dataUrl) analyze(dataUrl); else showToast(t('cameraError'), true);
 };
 $('pickPhotoBtn').onclick = () => $('fileInput').click();
+$('cameraInput').onchange = e => $('fileInput').onchange(e);
 $('fileInput').onchange = async e => {
   const f = e.target.files && e.target.files[0];
   e.target.value = '';
@@ -1376,8 +1441,12 @@ $('pingBtn').onclick = async () => {
   const prevUrl = gasUrl, prevTk = appToken;
   gasUrl = url; appToken = tk;
   try{
-    const r = await callGas({ action:'ping' }, SEND_TIMEOUT_MS);
-    showToast(r.gemini ? t('pingOk') : t('pingOkNoAi'), !r.gemini && ENABLED_MODES.includes('label'));
+    const needAi = ENABLED_MODES.includes('label');
+    const r = await callGas({ action:'ping', testAi: needAi }, OCR_TIMEOUT_MS);
+    if (!needAi) showToast(t('pingOkJan'));
+    else if (!r.gemini) showToast(t('pingOkNoAi'), true);
+    else if (r.aiOk === false) showToast(t('pingAiFail', r.aiError || ''), true);
+    else showToast(t('pingOk') + (r.aiModel ? ' ' + r.aiModel : ''));
   }catch(err){
     showToast(err && err.code === 'unauthorized' ? t('unauthorized') : t('pingFail'), true);
   }finally{

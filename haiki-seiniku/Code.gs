@@ -7,21 +7,26 @@ var APP_TOKEN = '4qNAzmCdYeZZ43cxUbubeSBq'; // 合言葉。ツール作成時に
 var STORE_SEED = []; // 店舗マスタの初期値(ツール作成時に自動で入ります。空ならA店〜W店)
 var MASTER_SHEET = '店舗マスタ';
 var ADMIN_SHEET = '管理設定';
-var VERSION = 3;
+var VERSION = 4;
 var HEADERS = ['日時', '店舗', '区分', 'JAN', '商品名', '税抜価格', 'グラム単価', '単価基準', '数量', '廃棄額(税抜)', '店舗コード'];
-var GEMINI_MODEL = 'gemini-2.5-flash'; // 必要に応じて新しいモデル名に変更
+// 先頭のモデルから試し、商品名か価格が読めなければ次のモデルで読み直す(安いモデル→高精度モデル)
+// ※Gemini 2.5 系は新規ユーザーには提供停止のため使わない
+var GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
 
 var PROMPT =
-  'この画像は日本のスーパーの商品ラベル(惣菜・精肉・鮮魚などの値札シールや棚札)です。' +
-  '印字内容を読み取り、次のキーを持つJSONだけを返してください。説明文は不要です。\n' +
-  'name: 商品名(品名)。改行は半角スペースに置き換える。読めなければ null\n' +
-  'priceExTax: 税抜(本体)価格の数値。記載がなければ null\n' +
-  'priceInTax: 税込価格の数値。記載がなければ null\n' +
-  'unitPrice: グラム単価の数値(例「100g当り 198円」なら 198)。記載がなければ null\n' +
-  'unitBasis: グラム単価の基準量。"100g" "10g" "1g" "1kg" のいずれか。記載がなければ null\n' +
-  'weight: 内容量(g)の数値。記載がなければ null\n' +
-  'discountedPrice: 値引シールが貼られている場合の値引後価格の数値。なければ null\n' +
-  '価格は値引前の元の印字価格を使い、数値はカンマや円記号を除いた数字のみにしてください。';
+  'あなたは日本のスーパーの商品ラベル(惣菜・精肉・鮮魚・青果の値札シール、棚札)を読み取る係です。' +
+  '画像のラベルの印字を正確に読み、次のキーを持つJSONオブジェクトを1つだけ返してください。説明文は不要です。\n' +
+  '- name: 商品名。「品名」「名称」欄、またはラベルで一番大きい商品名の文字。産地・部位・用途も商品名に含まれていれば含める(例「国産豚ロース生姜焼用」)。改行は半角スペースに。読めなければ null\n' +
+  '- priceExTax: 税抜価格の数値。「本体価格」「税抜」「価格(税抜)」の金額\n' +
+  '- priceInTax: 税込価格の数値。「税込」「お支払い金額」「税込価格」の金額\n' +
+  '  ※金額が1つだけで税込/税抜の表記が無い場合は priceExTax に入れる\n' +
+  '- unitPrice: グラム単価の数値(「100g当り」「100gあたり」「100g当(円)」の欄の金額)\n' +
+  '- unitBasis: unitPrice の基準量。"100g" "10g" "1g" "1kg" のいずれか\n' +
+  '- weight: 内容量・正味量(g)の数値。kgならgに換算\n' +
+  '- discountedPrice: 「半額」「○円引」「○%引」などの値引シールがある場合の値引後価格。計算できなければ null\n' +
+  '記載が無い項目は null。価格は値引シールより下にある元の印字価格を使う。' +
+  '数値はカンマ・円記号・単位を除いた半角数字のみ。消費期限・加工日・保存方法・バーコードの数字は価格と取り違えないこと。' +
+  '画像にラベルが写っていない、またはピンボケで読めない場合は全項目 null。';
 
 function doPost(e) {
   try {
@@ -32,8 +37,10 @@ function doPost(e) {
       return json_({ result: 'error', code: 'unauthorized', message: 'unauthorized' });
     }
     if (data.action === 'ping') {
-      return json_({ result: 'success', sheet: SHEET_NAME,
-        gemini: !!PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY') });
+      var hasKey = !!PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
+      var ai = hasKey && data.testAi ? testGemini_() : null;
+      return json_({ result: 'success', version: VERSION, sheet: SHEET_NAME, gemini: hasKey,
+        aiOk: ai ? ai.ok : null, aiModel: ai && ai.model, aiError: ai && ai.error });
     }
     if (data.action === 'ocr') {
       return json_({ result: 'success', label: readLabel_(data.image, data.mimeType || 'image/jpeg') });
@@ -82,30 +89,74 @@ function writeRow_(d) {
 }
 
 function readLabel_(b64, mime) {
-  var key = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
-  if (!key) throw new Error('GEMINI_API_KEY が未設定です');
-  var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + GEMINI_MODEL + ':generateContent';
-  var payload = {
-    contents: [{ parts: [ { text: PROMPT }, { inline_data: { mime_type: mime, data: b64 } } ] }],
-    generationConfig: {
-      temperature: 0,
-      responseMimeType: 'application/json',
-      // 思考(thinking)をオフにして料金を抑える。精度が足りなければこの行を削除
-      thinkingConfig: { thinkingBudget: 0 }
+  var key = geminiKey_();
+  var best = null, lastErr = null;
+  for (var i = 0; i < GEMINI_MODELS.length; i++) {
+    try {
+      var r = callGemini_(GEMINI_MODELS[i], key, [{ text: PROMPT }, { inline_data: { mime_type: mime, data: b64 } }], true);
+      if (Object.prototype.toString.call(r) === '[object Array]') r = r[0] || {};
+      r._model = GEMINI_MODELS[i];
+      var hasPrice = r.priceExTax !== null && r.priceExTax !== undefined || r.priceInTax !== null && r.priceInTax !== undefined;
+      if (r.name && hasPrice) return r;
+      if (!best || (!best.name && r.name)) best = r;
+    } catch (err) {
+      lastErr = err;
     }
-  };
-  var res = UrlFetchApp.fetch(url, {
-    method: 'post', contentType: 'application/json',
-    headers: { 'x-goog-api-key': key.trim() },
-    payload: JSON.stringify(payload), muteHttpExceptions: true
-  });
-  if (res.getResponseCode() !== 200) {
-    throw new Error('Gemini API error ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 300));
   }
-  var body = JSON.parse(res.getContentText());
-  var text = body.candidates[0].content.parts[0].text;
-  text = text.replace(/^\s*```(json)?/i, '').replace(/```\s*$/, '');
+  if (best) return best;
+  throw lastErr || new Error('読み取れませんでした');
+}
+
+function geminiKey_() {
+  var key = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
+  if (!key) throw new Error('GEMINI_API_KEY が未設定です(Apps Scriptのスクリプト プロパティに登録してください)');
+  return key.trim();
+}
+
+function callGemini_(model, key, parts, asJson) {
+  var gen = { temperature: 0, thinkingConfig: { thinkingLevel: 'low' } };
+  if (asJson) gen.responseMimeType = 'application/json';
+  var post = function () {
+    return UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+      method: 'post', contentType: 'application/json',
+      headers: { 'x-goog-api-key': key },
+      payload: JSON.stringify({ contents: [{ parts: parts }], generationConfig: gen }),
+      muteHttpExceptions: true
+    });
+  };
+  var res = post();
+  // 思考レベルの指定に未対応のモデルなら、指定を外して1回だけ再試行
+  if (res.getResponseCode() === 400 && /thinking/i.test(res.getContentText())) {
+    delete gen.thinkingConfig;
+    res = post();
+  }
+  var code = res.getResponseCode();
+  var body;
+  try { body = JSON.parse(res.getContentText()); } catch (e) { body = null; }
+  if (code !== 200) {
+    var msg = body && body.error && body.error.message ? body.error.message : res.getContentText().slice(0, 200);
+    throw new Error(model + ' (' + code + '): ' + msg);
+  }
+  var cand = body && body.candidates && body.candidates[0];
+  if (!cand || !cand.content || !cand.content.parts) {
+    throw new Error(model + ': 応答が空です(' + (cand && cand.finishReason || (body && body.promptFeedback && body.promptFeedback.blockReason) || 'unknown') + ')');
+  }
+  var text = cand.content.parts.filter(function (p) { return p.text && !p.thought; }).map(function (p) { return p.text; }).join('');
+  if (!asJson) return text;
+  text = text.replace(/^\s*```(json)?/i, '').replace(/```\s*$/, '').trim();
   return JSON.parse(text);
+}
+
+// 接続テスト用:APIキーとモデルが使えるかを小さな呼び出しで確認
+function testGemini_() {
+  var key;
+  try { key = geminiKey_(); } catch (e) { return { ok: false, error: 'GEMINI_API_KEY が未設定です' }; }
+  var errors = [];
+  for (var i = 0; i < GEMINI_MODELS.length; i++) {
+    try { callGemini_(GEMINI_MODELS[i], key, [{ text: 'OK とだけ返してください' }], false); return { ok: true, model: GEMINI_MODELS[i] }; }
+    catch (e) { errors.push(String(e.message || e)); }
+  }
+  return { ok: false, error: errors.join(' / ').slice(0, 300) };
 }
 
 // GET:動作確認と、ツール起動時の店舗マスタ取得(書き込みは一切しない)
@@ -238,7 +289,12 @@ function setup() {
   var pw = adminPassword_();
   UrlFetchApp.fetch('https://www.google.com', { muteHttpExceptions: true }); // 外部通信の権限を承認させる
   var key = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
-  Logger.log(key ? 'OK: GEMINI_API_KEY 設定済み' : '注意: GEMINI_API_KEY が未設定です(JANスキャンだけなら不要)');
+  if (key) {
+    var t = testGemini_();
+    Logger.log(t.ok ? 'OK: Gemini 接続確認済み(' + t.model + ')' : '注意: Gemini の呼び出しに失敗: ' + t.error);
+  } else {
+    Logger.log('注意: GEMINI_API_KEY が未設定です(JANスキャンだけなら不要)');
+  }
   Logger.log('本部画面のパスワード: ' + pw + '(シート「' + ADMIN_SHEET + '」にも記載)');
 }
 
