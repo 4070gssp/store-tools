@@ -637,7 +637,7 @@ var APP_TOKEN = ''; // 合言葉。ツール作成時に自動で入ります(�
 var STORE_SEED = []; // 店舗マスタの初期値(ツール作成時に自動で入ります。空ならA店〜W店)
 var MASTER_SHEET = '店舗マスタ';
 var ADMIN_SHEET = '管理設定';
-var VERSION = 4;
+var VERSION = 5;
 var HEADERS = ['日時', '店舗', '区分', 'JAN', '商品名', '税抜価格', 'グラム単価', '単価基準', '数量', '廃棄額(税抜)', '店舗コード'];
 // 先頭のモデルから試し、商品名か価格が読めなければ次のモデルで読み直す(安いモデル→高精度モデル)
 // ※Gemini 2.5 系は新規ユーザーには提供停止のため使わない
@@ -650,9 +650,11 @@ var PROMPT =
   '- priceExTax: 税抜価格の数値。「本体価格」「税抜」「価格(税抜)」の金額\n' +
   '- priceInTax: 税込価格の数値。「税込」「お支払い金額」「税込価格」の金額\n' +
   '  ※金額が1つだけで税込/税抜の表記が無い場合は priceExTax に入れる\n' +
+  '  ※「税込 322円」のように税込が別に小さく書かれている場合、表記の無い大きな金額(例 298)が税抜価格\n' +
   '- unitPrice: グラム単価の数値(「100g当り」「100gあたり」「100g当(円)」の欄の金額)\n' +
   '- unitBasis: unitPrice の基準量。"100g" "10g" "1g" "1kg" のいずれか\n' +
   '- weight: 内容量・正味量(g)の数値。kgならgに換算\n' +
+  '- barcode: バーコードの下に印字された数字(8桁または13桁)。読めなければ null\n' +
   '- discountedPrice: 「半額」「○円引」「○%引」などの値引シールがある場合の値引後価格。計算できなければ null\n' +
   '記載が無い項目は null。価格は値引シールより下にある元の印字価格を使う。' +
   '数値はカンマ・円記号・単位を除いた半角数字のみ。消費期限・加工日・保存方法・バーコードの数字は価格と取り違えないこと。' +
@@ -957,6 +959,7 @@ let html5QrCode = null;
 let mode = localStorage.getItem(LS_KEYS.mode) || CFG.defaultMode || 'label';
 if (!ENABLED_MODES.includes(mode)) mode = ENABLED_MODES[0] || 'label';   // 'label' = ラベル読取(AI) / 'jan' = JANスキャン(AI不使用)
 let currentType = 'label';  // 結果シートに表示中の記録の種類
+let labelBarcode = '';       // ラベル読取で読めたバーコード番号(記録のJAN列に入れる)
 
 function setMode(m){
   mode = m;
@@ -1252,6 +1255,7 @@ function openJanSheet(code){
 
 function openSheet(label, dataUrl, errMsg){
   currentType = 'label';
+  labelBarcode = '';
   $('janInput').value = '';
   const notes = [];
   let name = '', price = null, unitPrice = null, basis = '100g';
@@ -1272,6 +1276,8 @@ function openSheet(label, dataUrl, errMsg){
     if (label.unitBasis && ['100g','10g','1g','1kg'].includes(label.unitBasis)) basis = label.unitBasis;
     const w = toNum(label.weight);
     if (w !== null) notes.push(t('noteWeight', w));
+    const bc = String(label.barcode || '').replace(/\D/g, '');
+    if (bc.length === 8 || bc.length === 13) labelBarcode = bc;
     const disc = toNum(label.discountedPrice);
     if (disc !== null) notes.push(t('noteDiscount', disc));
     if (!name && price === null) notes.push(t('noteBlurry'));
@@ -1382,7 +1388,7 @@ $('submitBtn').onclick = () => {
     type: isJan ? 'JAN' : 'ラベル',
     store: st.name,
     storeCode: st.code,
-    jan: isJan ? jan : '',
+    jan: isJan ? jan : labelBarcode,
     name, priceExTax,
     unitPrice: (!isJan && !isNaN(up)) ? up : null,
     unitBasis: $('unitBasisSelect').value,
