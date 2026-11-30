@@ -432,7 +432,7 @@ const DEFAULT_STORES = (Array.isArray(CFG.stores) && CFG.stores.length) ? CFG.st
 // JANコード版と同じ端末で使っても混ざらないよう、保存キーは別にしています
 // 同じGitHub Pages上の別ツールとデータが混ざらないよう、保存キーにツールIDを付ける
 const LS_P = CFG.storagePrefix || 'haikiL';
-const LS_KEYS = { gasUrl:LS_P+'_gas_url', stores:LS_P+'_stores', selectedStore:LS_P+'_selected_store', logs:LS_P+'_logs', queue:LS_P+'_queue', lang:LS_P+'_lang', mode:LS_P+'_mode', token:LS_P+'_token' };
+const LS_KEYS = { gasUrl:LS_P+'_gas_url', stores:LS_P+'_stores', selectedStore:LS_P+'_selected_store', logs:LS_P+'_logs', queue:LS_P+'_queue', lang:LS_P+'_lang', mode:LS_P+'_mode', token:LS_P+'_token', rules:LS_P+'_rules' };
 const ENABLED_MODES = (Array.isArray(CFG.modes) && CFG.modes.length) ? CFG.modes.filter(m => m === 'label' || m === 'jan') : ['label','jan'];
 const MAX_IMAGE_SIDE = 2048;   // 送信前に縮小する長辺(px)。小さい文字が潰れないよう大きめ
 const TAX_RATE = (typeof CFG.taxRate === 'number') ? CFG.taxRate : 0.08;         // 税込表示しかない場合の逆算用(食品の軽減税率)
@@ -446,6 +446,7 @@ const translations = {
     tokenLabel:"合言葉(APP_TOKEN)", tokenHint:"この端末だけに保存されます。空欄ならコードの既定値を使います",
     unauthorized:"合言葉が違うため拒否されました。⚙設定を確認してください(記録は未送信に保存済み)",
     serverError:m=>`スプレッドシート側でエラー: ${m}(記録は未送信に保存済み)`,
+    noteBarcodePrice:(p,ty)=>`バーコードの売価 ¥${p}(${ty})を使用しました`, noteMaster:"商品マスタから補完しました", noteMasterNone:"商品マスタに登録がありません(売価は空欄でも送信でき、後で補完できます)",
     photoTip:"ラベルだけが画面いっぱいに写るよう近づき、ピントが合ってから撮影してください", noteError:m=>`原因: ${m}`, noteBlurry:"文字を読み取れませんでした。ラベルに近づき、ピントを合わせて撮り直してください", pingOkJan:"接続OK ✓", pingAiFail:m=>`接続OK。ただしAI読取でエラー: ${m}`,
     pingBtn:"> 接続テスト", pingOk:"接続OK ✓(AI読取も利用可)", pingOkNoAi:"接続OK。ただしGEMINI_API_KEYが未設定のためラベル読取は使えません", pingFail:"接続できません。URLとデプロイ設定(アクセス:全員)を確認してください",
     modeLabel:"ラベル読取", modeLabelSub:"インストア / AI読取", modeJan:"JANスキャン", modeJanSub:"メーカーJAN / AI不使用",
@@ -503,6 +504,7 @@ const translations = {
     tokenLabel:"Passphrase (APP_TOKEN)", tokenHint:"Saved only on this device. If blank, the default in the code is used",
     unauthorized:"Rejected: wrong passphrase. Check Settings (record saved as pending)",
     serverError:m=>`Spreadsheet error: ${m} (record saved as pending)`,
+    noteBarcodePrice:(p,ty)=>`Used the barcode price ¥${p} (${ty==="税込"?"tax incl.":"excl. tax"})`, noteMaster:"Filled from the product master", noteMasterNone:"Not in the product master (you can send without a price and fill it later)",
     photoTip:"Get close so the label fills the screen, and shoot once it is in focus", noteError:m=>`Reason: ${m}`, noteBlurry:"Couldn't read the text. Move closer, focus and retake", pingOkJan:"Connected ✓", pingAiFail:m=>`Connected, but AI reading failed: ${m}`,
     pingBtn:"> Connection test", pingOk:"Connected ✓ (AI reading available)", pingOkNoAi:"Connected, but GEMINI_API_KEY is not set, so label reading is unavailable", pingFail:"Can't connect. Check the URL and deployment (access: Anyone)",
     modeLabel:"Label read", modeLabelSub:"In-store / AI", modeJan:"JAN scan", modeJanSub:"Maker JAN / no AI",
@@ -560,6 +562,7 @@ const translations = {
     tokenLabel:"Mật khẩu (APP_TOKEN)", tokenHint:"Chỉ lưu trên thiết bị này. Để trống sẽ dùng giá trị mặc định trong mã",
     unauthorized:"Bị từ chối do sai mật khẩu. Hãy kiểm tra Cài đặt (đã lưu vào mục chưa gửi)",
     serverError:m=>`Lỗi bảng tính: ${m} (đã lưu vào mục chưa gửi)`,
+    noteBarcodePrice:(p,ty)=>`Đã dùng giá trên mã vạch ¥${p} (${ty==="税込"?"gồm thuế":"chưa thuế"})`, noteMaster:"Đã bổ sung từ danh mục sản phẩm", noteMasterNone:"Chưa có trong danh mục sản phẩm (có thể gửi khi chưa có giá và bổ sung sau)",
     photoTip:"Đưa máy lại gần để nhãn chiếm đầy màn hình, chụp khi đã lấy nét", noteError:m=>`Nguyên nhân: ${m}`, noteBlurry:"Không đọc được chữ. Hãy lại gần, lấy nét và chụp lại", pingOkJan:"Kết nối OK ✓", pingAiFail:m=>`Kết nối OK, nhưng đọc bằng AI bị lỗi: ${m}`,
     pingBtn:"> Kiểm tra kết nối", pingOk:"Kết nối OK ✓ (có thể đọc bằng AI)", pingOkNoAi:"Kết nối OK, nhưng chưa đặt GEMINI_API_KEY nên không đọc nhãn được", pingFail:"Không kết nối được. Kiểm tra URL và cài đặt triển khai (truy cập: Bất kỳ ai)",
     modeLabel:"Đọc nhãn", modeLabelSub:"Mã nội bộ / AI", modeJan:"Quét JAN", modeJanSub:"JAN nhà SX / không AI",
@@ -615,14 +618,14 @@ const translations = {
 };
 
 let lang = localStorage.getItem(LS_KEYS.lang) || 'ja';
-function t(key, arg){
+function t(key, ...args){
   if (key === 'appTitle' && CFG.appTitle){
     if (typeof CFG.appTitle === 'string') return CFG.appTitle;
     if (CFG.appTitle[lang] || CFG.appTitle.ja) return CFG.appTitle[lang] || CFG.appTitle.ja;
   }
   const dict = translations[lang] || translations.ja;
   const val = dict[key] ?? translations.ja[key] ?? key;
-  return typeof val === 'function' ? val(arg) : val;
+  return typeof val === 'function' ? val(...args) : val;
 }
 
 /* ============================================================
@@ -637,8 +640,12 @@ var APP_TOKEN = ''; // 合言葉。ツール作成時に自動で入ります(�
 var STORE_SEED = []; // 店舗マスタの初期値(ツール作成時に自動で入ります。空ならA店〜W店)
 var MASTER_SHEET = '店舗マスタ';
 var ADMIN_SHEET = '管理設定';
-var VERSION = 5;
-var HEADERS = ['日時', '店舗', '区分', 'JAN', '商品名', '税抜価格', 'グラム単価', '単価基準', '数量', '廃棄額(税抜)', '店舗コード'];
+var VERSION = 6;
+var HEADERS = ['日時', '店舗', '区分', 'JAN', '商品名', '税抜価格', 'グラム単価', '単価基準', '数量', '廃棄額(税抜)', '店舗コード', '売価の出所'];
+var ITEM_SHEET = '商品マスタ';
+var TAX_RATE = 0.08; // 税込→税抜の換算(食品の軽減税率)
+// 価格入りインストアコードの桁構成(本部画面の「設定」で変更可。位置は左から1始まり)
+var DEFAULT_RULES = [{ name: '標準(価格5桁)', prefixes: '02,20-29', length: 13, itemStart: 3, itemLen: 5, priceStart: 8, priceLen: 5, priceType: '税込' }];
 // 先頭のモデルから試し、商品名か価格が読めなければ次のモデルで読み直す(安いモデル→高精度モデル)
 // ※Gemini 2.5 系は新規ユーザーには提供停止のため使わない
 var GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
@@ -707,16 +714,26 @@ function writeRow_(d) {
     sheet.appendRow(HEADERS);
     sheet.setFrozenRows(1);
     sheet.getRange('D:D').setNumberFormat('@'); // JANの先頭0や桁落ちを防ぐ
-  } else if (!sheet.getRange(1, 11).getValue()) {
-    sheet.getRange(1, 11).setValue('店舗コード'); // 旧バージョンのシートに列を追加
+  } else {
+    upgradeHeaders_(sheet); // 旧バージョンのシートに列を追加
   }
   var blank = function (v) { return v === null || v === undefined ? '' : v; };
+  // 売価が空のJAN記録は、インストアコードの売価か商品マスタで補完する
+  if ((d.priceExTax === null || d.priceExTax === undefined || d.priceExTax === '') && d.jan) {
+    var fill = fillFromCode_(String(d.jan));
+    if (fill.price !== null) {
+      d.priceExTax = fill.price;
+      d.amount = Math.round(fill.price * Number(d.quantity || 0));
+      d.priceSource = fill.source;
+    }
+    if (!d.name && fill.name) d.name = fill.name;
+  }
   var hasUnit = d.unitPrice !== null && d.unitPrice !== undefined && d.unitPrice !== '';
   sheet.appendRow([
     new Date(d.timestamp), d.store, d.type || 'ラベル', blank(d.jan) === '' ? '' : String(d.jan),
     blank(d.name), blank(d.priceExTax),
     hasUnit ? d.unitPrice : '', hasUnit ? d.unitBasis : '',
-    d.quantity, blank(d.amount), blank(d.storeCode)
+    d.quantity, blank(d.amount), blank(d.storeCode), blank(d.priceSource)
   ]);
 }
 
@@ -797,7 +814,12 @@ function doGet(e) {
   if (p.action === 'config') {
     var token = APP_TOKEN || PropertiesService.getScriptProperties().getProperty('APP_TOKEN');
     if (token && p.token !== token) return json_({ result: 'error', code: 'unauthorized' });
-    return json_({ result: 'success', version: VERSION, stores: readStores_() });
+    return json_({ result: 'success', version: VERSION, stores: readStores_(), rules: instoreRules_() });
+  }
+  if (p.action === 'item') {
+    var tk = APP_TOKEN || PropertiesService.getScriptProperties().getProperty('APP_TOKEN');
+    if (tk && p.token !== tk) return json_({ result: 'error', code: 'unauthorized' });
+    return json_({ result: 'success', item: resolveItem_(String(p.code || '').replace(/\D/g, '')) });
   }
   return json_({ result: 'success', message: 'running', version: VERSION, sheet: SHEET_NAME });
 }
@@ -811,6 +833,10 @@ function handleAdmin_(data) {
     cache.put('admin_fail', String(fails + 1), 600);
     return { result: 'error', code: 'unauthorized', message: 'パスワードが違います' };
   }
+  if (data.op === 'dashboard') return { result: 'success', version: VERSION, data: dashboard_(data.from, data.to, data.store || '') };
+  if (data.op === 'settings') return { result: 'success', version: VERSION, rules: instoreRules_(), items: itemCount_(), itemSheetUrl: SpreadsheetApp.getActiveSpreadsheet().getUrl() };
+  if (data.op === 'saveRules') { saveRules_(data.rules || []); return { result: 'success', version: VERSION, rules: instoreRules_(), items: itemCount_() }; }
+  if (data.op === 'backfill') { var n = backfillPrices_(); return { result: 'success', version: VERSION, filled: n }; }
   if (data.op === 'save') {
     var lock = LockService.getScriptLock();
     lock.waitLock(20000);
@@ -914,10 +940,11 @@ function setup() {
     sh.appendRow(HEADERS);
     sh.setFrozenRows(1);
     sh.getRange('D:D').setNumberFormat('@');
-  } else if (!sh.getRange(1, 11).getValue()) {
-    sh.getRange(1, 11).setValue('店舗コード');
+  } else {
+    upgradeHeaders_(sh);
   }
   masterSheet_();
+  itemSheet_();
   var pw = adminPassword_();
   UrlFetchApp.fetch('https://www.google.com', { muteHttpExceptions: true }); // 外部通信の権限を承認させる
   var key = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
@@ -928,6 +955,188 @@ function setup() {
     Logger.log('注意: GEMINI_API_KEY が未設定です(JANスキャンだけなら不要)');
   }
   Logger.log('本部画面のパスワード: ' + pw + '(シート「' + ADMIN_SHEET + '」にも記載)');
+}
+
+/* ---------- 商品マスタ・インストアコード ---------- */
+function upgradeHeaders_(sh) {
+  for (var c = 11; c <= HEADERS.length; c++) {
+    if (!sh.getRange(1, c).getValue()) sh.getRange(1, c).setValue(HEADERS[c - 1]);
+  }
+}
+
+function itemSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(ITEM_SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(ITEM_SHEET);
+    sh.getRange('A:A').setNumberFormat('@');
+    sh.getRange(1, 1, 2, 4).setValues([
+      ['コード', '商品名', '税抜売価', '備考'],
+      ['4901234567894', '(例)牛乳 1000ml', 198, 'JANは13桁、インストア商品は商品コード部分(例 12345)。この例の行は消してください']
+    ]);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function itemCount_() {
+  var sh = itemSheet_();
+  return Math.max(0, sh.getLastRow() - 1);
+}
+
+function lookupItem_(code) {
+  if (!code) return null;
+  var sh = itemSheet_();
+  var last = sh.getLastRow();
+  if (last < 2) return null;
+  var hit = sh.getRange(2, 1, last - 1, 1).createTextFinder(String(code)).matchEntireCell(true).findNext();
+  if (!hit) return null;
+  var v = sh.getRange(hit.getRow(), 1, 1, 3).getValues()[0];
+  var price = v[2] === '' || v[2] === null ? null : Number(v[2]);
+  return { code: String(v[0]), name: String(v[1] || ''), price: isFinite(price) ? price : null };
+}
+
+function instoreRules_() {
+  var s = PropertiesService.getScriptProperties().getProperty('INSTORE_RULES');
+  if (s) { try { var r = JSON.parse(s); if (r && r.length !== undefined) return r; } catch (e) {} }
+  return DEFAULT_RULES;
+}
+
+function saveRules_(rules) {
+  var clean = rules.map(function (r) {
+    var o = {
+      name: String(r.name || '').slice(0, 30), prefixes: String(r.prefixes || '').replace(/\s/g, ''),
+      length: Number(r.length), itemStart: Number(r.itemStart), itemLen: Number(r.itemLen),
+      priceStart: Number(r.priceStart), priceLen: Number(r.priceLen), priceType: r.priceType === '税抜' ? '税抜' : '税込'
+    };
+    if (!/^\d{1,3}(-\d{1,3})?(,\d{1,3}(-\d{1,3})?)*$/.test(o.prefixes)) throw new Error('先頭の数字の指定が不正です: ' + o.prefixes);
+    ['length', 'itemStart', 'itemLen', 'priceStart', 'priceLen'].forEach(function (k) {
+      if (!(o[k] >= 1 && o[k] <= 30)) throw new Error('桁の指定が不正です(' + k + ')');
+    });
+    if (o.itemStart + o.itemLen - 1 > o.length || o.priceStart + o.priceLen - 1 > o.length) throw new Error('桁の位置がコードの長さを超えています');
+    return o;
+  });
+  PropertiesService.getScriptProperties().setProperty('INSTORE_RULES', JSON.stringify(clean));
+}
+
+function prefixMatch_(code, prefixes) {
+  return String(prefixes).split(',').some(function (part) {
+    var m = part.split('-');
+    if (m.length === 1) return code.indexOf(m[0]) === 0;
+    var len = m[0].length, head = Number(code.slice(0, len));
+    return code.length >= len && head >= Number(m[0]) && head <= Number(m[1]);
+  });
+}
+
+// インストアコードなら商品コードと売価を取り出す(該当しなければ null)
+function parseInstore_(code) {
+  var rules = instoreRules_();
+  for (var i = 0; i < rules.length; i++) {
+    var r = rules[i];
+    if (code.length !== Number(r.length) || !prefixMatch_(code, r.prefixes)) continue;
+    var item = code.substr(r.itemStart - 1, r.itemLen);
+    var price = Number(code.substr(r.priceStart - 1, r.priceLen));
+    return { itemCode: item, price: price, priceType: r.priceType, rule: r.name };
+  }
+  return null;
+}
+
+function resolveItem_(code) {
+  var p = code ? parseInstore_(code) : null;
+  var m = p ? (lookupItem_(p.itemCode) || lookupItem_(code)) : lookupItem_(code);
+  return {
+    code: code, instore: !!p, itemCode: p ? p.itemCode : null,
+    barcodePrice: p ? p.price : null, priceType: p ? p.priceType : null,
+    found: !!m, name: m ? m.name : null, masterPrice: m ? m.price : null
+  };
+}
+
+// 税抜売価を決める:インストアコードの売価 > 商品マスタ の順
+function fillFromCode_(code) {
+  var it = resolveItem_(code.replace(/\D/g, ''));
+  if (it.instore && it.barcodePrice) {
+    var ex = it.priceType === '税込' ? Math.round(it.barcodePrice / (1 + TAX_RATE)) : it.barcodePrice;
+    return { price: ex, name: it.name, source: 'バーコード' };
+  }
+  if (it.found && it.masterPrice !== null) return { price: it.masterPrice, name: it.name, source: '商品マスタ' };
+  return { price: null, name: it.name, source: '' };
+}
+
+// 売価が空欄の記録を、インストアコード・商品マスタで後から埋める
+function backfillPrices_() {
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
+  if (!sh || sh.getLastRow() < 2) return 0;
+  upgradeHeaders_(sh);
+  var n = sh.getLastRow() - 1;
+  var v = sh.getRange(2, 1, n, HEADERS.length).getValues();
+  var filled = 0;
+  for (var i = 0; i < n; i++) {
+    var r = v[i];
+    if (r[5] !== '' || !r[3]) continue;
+    var f = fillFromCode_(String(r[3]));
+    if (f.price === null) continue;
+    r[5] = f.price; r[9] = Math.round(f.price * Number(r[8] || 0)); r[11] = f.source;
+    if (!r[4] && f.name) r[4] = f.name;
+    sh.getRange(i + 2, 1, 1, HEADERS.length).setValues([r]);
+    filled++;
+  }
+  return filled;
+}
+
+// スプレッドシートを開いたときのメニュー
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('廃棄ロス管理')
+    .addItem('売価が空欄の記録を補完する', 'menuBackfill_')
+    .addItem('初期設定・動作確認(setup)', 'setup')
+    .addToUi();
+}
+function menuBackfill_() {
+  var n = backfillPrices_();
+  SpreadsheetApp.getUi().alert(n + ' 件の売価を補完しました(インストアコード・商品マスタ)');
+}
+
+/* ---------- 集計(本部画面) ---------- */
+function dashboard_(from, to, storeCode) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var tz = ss.getSpreadsheetTimeZone();
+  var stores = readStores_();
+  var nameOf = {}, codeOf = {};
+  stores.forEach(function (s) { nameOf[s.code] = s.name; codeOf[s.name] = s.code; });
+  var out = { from: from, to: to, totals: { records: 0, qty: 0, amount: 0, noPrice: 0 },
+    byStore: {}, byDay: {}, byItem: {}, byType: {}, byWeekday: [0, 0, 0, 0, 0, 0, 0], detail: [] };
+  var sh = ss.getSheetByName(SHEET_NAME);
+  if (sh && sh.getLastRow() >= 2) {
+    var v = sh.getRange(2, 1, sh.getLastRow() - 1, Math.max(HEADERS.length, sh.getLastColumn())).getValues();
+    for (var i = 0; i < v.length; i++) {
+      var r = v[i];
+      if (!(r[0] instanceof Date)) continue;
+      var day = Utilities.formatDate(r[0], tz, 'yyyy-MM-dd');
+      if ((from && day < from) || (to && day > to)) continue;
+      var code = String(r[10] || '').trim() || codeOf[String(r[1]).trim()] || String(r[1]);
+      if (storeCode && code !== storeCode) continue;
+      var qty = Number(r[8]) || 0, amt = r[9] === '' ? null : Number(r[9]) || 0;
+      var t = out.totals; t.records++; t.qty += qty; if (amt === null) t.noPrice++; else t.amount += amt;
+      var st = out.byStore[code] || (out.byStore[code] = { code: code, name: nameOf[code] || String(r[1]), records: 0, qty: 0, amount: 0 });
+      st.records++; st.qty += qty; st.amount += amt || 0;
+      var dd = out.byDay[day] || (out.byDay[day] = { date: day, records: 0, qty: 0, amount: 0 });
+      dd.records++; dd.qty += qty; dd.amount += amt || 0;
+      var key = String(r[4] || '').trim() || String(r[3] || '').trim() || '(不明)';
+      var it = out.byItem[key] || (out.byItem[key] = { name: String(r[4] || ''), jan: String(r[3] || ''), records: 0, qty: 0, amount: 0 });
+      it.records++; it.qty += qty; it.amount += amt || 0;
+      var ty = String(r[2] || 'ラベル');
+      var tt = out.byType[ty] || (out.byType[ty] = { records: 0, amount: 0 });
+      tt.records++; tt.amount += amt || 0;
+      out.byWeekday[Number(Utilities.formatDate(r[0], tz, 'u')) % 7] += amt || 0;
+      out.detail.push([Utilities.formatDate(r[0], tz, 'yyyy/MM/dd HH:mm'), String(r[1]), ty, String(r[3] || ''), String(r[4] || ''),
+        r[5] === '' ? '' : Number(r[5]), qty, amt === null ? '' : amt, String(r[11] || '')]);
+    }
+  }
+  var vals = function (o) { return Object.keys(o).map(function (k) { return o[k]; }); };
+  out.byStore = vals(out.byStore).sort(function (a, b) { return b.amount - a.amount; });
+  out.byDay = vals(out.byDay).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+  out.byItem = vals(out.byItem).sort(function (a, b) { return b.amount - a.amount || b.qty - a.qty; }).slice(0, 30);
+  out.detail = out.detail.sort(function (a, b) { return a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0; }).slice(0, 500);
+  return out;
 }
 
 function json_(obj) {
@@ -960,6 +1169,56 @@ let mode = localStorage.getItem(LS_KEYS.mode) || CFG.defaultMode || 'label';
 if (!ENABLED_MODES.includes(mode)) mode = ENABLED_MODES[0] || 'label';   // 'label' = ラベル読取(AI) / 'jan' = JANスキャン(AI不使用)
 let currentType = 'label';  // 結果シートに表示中の記録の種類
 let labelBarcode = '';       // ラベル読取で読めたバーコード番号(記録のJAN列に入れる)
+let priceSource = '';        // 売価の出所:ラベル読取 / バーコード / 商品マスタ / 手入力
+let sheetSeq = 0;            // 結果シートを開くたびに増やす(古い商品マスタ照会の結果を捨てるため)
+
+/* ---- 価格入りインストアコード(桁構成は本部画面の「設定」で管理し、起動時に取得) ---- */
+let instoreRules = (() => { try{ return JSON.parse(localStorage.getItem(LS_KEYS.rules) || 'null'); }catch(_){ return null; } })()
+  || [{ name:'標準(価格5桁)', prefixes:'02,20-29', length:13, itemStart:3, itemLen:5, priceStart:8, priceLen:5, priceType:'税込' }];
+function prefixMatch(code, prefixes){
+  return String(prefixes).split(',').some(part => {
+    const m = part.split('-');
+    if (m.length === 1) return code.startsWith(m[0]);
+    const len = m[0].length, head = Number(code.slice(0, len));
+    return code.length >= len && head >= Number(m[0]) && head <= Number(m[1]);
+  });
+}
+function parseInstore(code){
+  for (const r of instoreRules){
+    if (code.length !== Number(r.length) || !prefixMatch(code, r.prefixes)) continue;
+    const price = Number(code.substr(r.priceStart - 1, r.priceLen));
+    return { itemCode: code.substr(r.itemStart - 1, r.itemLen), price, priceType: r.priceType,
+             priceExTax: r.priceType === '税込' ? Math.round(price / (1 + TAX_RATE)) : price };
+  }
+  return null;
+}
+
+/* ---- 商品マスタの照会(JAN / インストアの商品コード) ---- */
+async function lookupItem(code){
+  if (!gasUrl || !navigator.onLine || !code) return null;
+  try{
+    const url = gasUrl + (gasUrl.includes('?') ? '&' : '?') + 'action=item&code=' + encodeURIComponent(code) + '&token=' + encodeURIComponent(appToken || '');
+    const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 10000);
+    const json = await fetch(url, { signal: ctrl.signal }).then(r => r.json()); clearTimeout(timer);
+    return json.result === 'success' ? json.item : null;
+  }catch(_){ return null; }
+}
+function addNote(text){
+  const el = $('readNote');
+  el.innerHTML = (el.innerHTML ? el.innerHTML + '<br>' : '') + escapeHtml(text);
+}
+// 商品マスタで空欄を補う(利用者が入力済みの欄は上書きしない)
+async function fillFromMaster(code, seq, allowPrice){
+  const it = await lookupItem(code);
+  if (seq !== sheetSeq || $('resultSheet').classList.contains('hidden') || !it) return;
+  if (!it.found){ if (currentType === 'jan') addNote(t('noteMasterNone')); return; }
+  let used = false;
+  if (it.name && !$('nameInput').value.trim()){ $('nameInput').value = it.name; used = true; }
+  if (allowPrice && it.masterPrice !== null && it.masterPrice !== undefined && $('priceInput').value === ''){
+    $('priceInput').value = it.masterPrice; priceSource = '商品マスタ'; updateAmount(); used = true;
+  }
+  if (used) addNote(t('noteMaster'));
+}
 
 function setMode(m){
   mode = m;
@@ -1023,6 +1282,10 @@ async function fetchStoreMaster(){
     clearTimeout(timer);
     const json = await res.json();
     const list = normalizeStores(json.stores);
+    if (json.result === 'success' && Array.isArray(json.rules)){
+      instoreRules = json.rules;
+      try{ localStorage.setItem(LS_KEYS.rules, JSON.stringify(json.rules)); }catch(_){}
+    }
     if (json.result === 'success' && list){
       stores = list;
       saveStores();
@@ -1239,8 +1502,10 @@ function toNum(v){
 ============================================================ */
 function openJanSheet(code){
   currentType = 'jan';
+  const seq = ++sheetSeq;
+  priceSource = '';
   const notes = [t('janNote')];
-  if (/^2/.test(code)) notes.unshift(t('instoreNote'));
+  const ins = code ? parseInstore(code) : null;
   $('thumb').removeAttribute('src'); $('thumb').style.display = 'none';
   $('readNote').innerHTML = notes.map(escapeHtml).join('<br>');
   $('sheetStoreTag').textContent = currentStore().name;
@@ -1249,12 +1514,19 @@ function openJanSheet(code){
   $('priceInput').value = '';
   $('unitPriceInput').value = '';
   $('qtyInput').value = 1;
+  if (ins && ins.price > 0){
+    $('priceInput').value = ins.priceExTax; priceSource = 'バーコード';
+    $('readNote').innerHTML = escapeHtml(t('noteBarcodePrice', ins.price, ins.priceType));
+  }
   updateAmount();
   $('resultSheet').classList.remove('hidden');
+  if (code) fillFromMaster(ins ? ins.itemCode : code, seq, !ins);
 }
 
 function openSheet(label, dataUrl, errMsg){
   currentType = 'label';
+  const seq = ++sheetSeq;
+  priceSource = label ? 'ラベル読取' : '';
   labelBarcode = '';
   $('janInput').value = '';
   const notes = [];
@@ -1280,6 +1552,12 @@ function openSheet(label, dataUrl, errMsg){
     if (bc.length === 8 || bc.length === 13) labelBarcode = bc;
     const disc = toNum(label.discountedPrice);
     if (disc !== null) notes.push(t('noteDiscount', disc));
+    // ラベルのバーコードが価格入りインストアコードなら、その売価を優先する(AIの読み違いを防ぐ)
+    const ins = labelBarcode ? parseInstore(labelBarcode) : null;
+    if (ins && ins.price > 0){
+      if (price !== ins.priceExTax) notes.push(t('noteBarcodePrice', ins.price, ins.priceType));
+      price = ins.priceExTax; priceSource = 'バーコード';
+    }
     if (!name && price === null) notes.push(t('noteBlurry'));
   }
 
@@ -1296,6 +1574,11 @@ function openSheet(label, dataUrl, errMsg){
   $('qtyInput').value = 1;
   updateAmount();
   $('resultSheet').classList.remove('hidden');
+  // 商品名が読めなかったときは、バーコードから商品マスタで補う
+  if (labelBarcode && !name){
+    const ins = parseInstore(labelBarcode);
+    fillFromMaster(ins ? ins.itemCode : labelBarcode, seq, price === null);
+  }
 }
 
 function updateAmount(){
@@ -1304,6 +1587,7 @@ function updateAmount(){
   $('amountPreview').textContent = yen(p * q);
 }
 ['priceInput','qtyInput'].forEach(id => $(id).addEventListener('input', updateAmount));
+$('priceInput').addEventListener('input', () => { priceSource = $('priceInput').value === '' ? '' : '手入力'; });
 
 $('qtyMinus').onclick = () => { $('qtyInput').value = (parseInt($('qtyInput').value)||1) - 1; updateAmount(); };
 $('qtyPlus').onclick  = () => { $('qtyInput').value = (parseInt($('qtyInput').value)||1) + 1; updateAmount(); };
@@ -1394,6 +1678,7 @@ $('submitBtn').onclick = () => {
     unitBasis: $('unitBasisSelect').value,
     quantity,
     amount: priceExTax === null ? null : Math.round(priceExTax * quantity),
+    priceSource: priceExTax === null ? '' : (priceSource || '手入力'),
     timestamp: new Date().toISOString(),
     pending:false
   };

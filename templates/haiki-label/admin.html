@@ -90,6 +90,47 @@
   #toast.show{opacity:1;}
   #toast.err{background:var(--danger);}
   #printArea{display:none;}
+  /* tabs */
+  .tabs{display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:22px;}
+  .tabs button{background:transparent; border:none; border-bottom:3px solid transparent; padding:10px 16px; font-size:14px; font-weight:700; color:var(--muted);}
+  .tabs button.active{color:var(--ink); border-bottom-color:var(--accent);}
+  .tab{display:none;} .tab.active{display:block;}
+  /* dashboard */
+  .filters{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:16px;}
+  .filters .seg{display:flex; background:#fff; border:1px solid var(--line); border-radius:6px; overflow:hidden;}
+  .filters .seg button{border:none; background:#fff; padding:8px 12px; font-size:12.5px; border-right:1px solid var(--line);}
+  .filters .seg button:last-child{border-right:none;}
+  .filters .seg button.on{background:var(--accent); color:#fff; font-weight:700;}
+  .filters input[type=date], .filters select{border:1px solid var(--line); border-radius:6px; padding:7px 9px; font-family:inherit; font-size:12.5px; background:#fff;}
+  .kpis{display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:16px;}
+  .kpi{background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px 16px;}
+  .kpi .l{font-size:11.5px; color:var(--muted);} .kpi .v{font-family:var(--mono); font-size:24px; font-weight:700; margin-top:4px;}
+  .kpi .s{font-size:11px; color:var(--muted); margin-top:2px;}
+  .grid2{display:grid; grid-template-columns:1.4fr 1fr; gap:12px; margin-bottom:12px;}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px 16px; margin-bottom:12px; min-width:0;}
+  .card h3{margin:0 0 10px; font-size:13.5px;}
+  .card .sub{font-weight:400; color:var(--muted); font-size:11.5px; margin-left:6px;}
+  .hbar{display:grid; grid-template-columns:110px 1fr 86px; gap:8px; align-items:center; font-size:12px; margin:5px 0;}
+  .hbar .n{overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .hbar .b{height:14px; background:var(--accent-soft); border-radius:3px; position:relative; overflow:hidden;}
+  .hbar .b i{position:absolute; inset:0 auto 0 0; background:var(--accent); border-radius:3px;}
+  .hbar .a{font-family:var(--mono); text-align:right;}
+  table.mini{min-width:0;}
+  .mini th{font-size:11px; padding:7px 8px; border-bottom:1px solid var(--line-strong);} .mini td{font-size:12px; padding:6px 8px;}
+  .mini td.num, .mini th.num{text-align:right; font-family:var(--mono);}
+  .detail-wrap{max-height:420px; overflow:auto; border:1px solid var(--line); border-radius:6px;}
+  .detail-wrap table{min-width:760px;}
+  .empty{color:var(--muted); font-size:12.5px; padding:20px 0; text-align:center;}
+  .loading{opacity:.5; pointer-events:none;}
+  /* settings */
+  .rules input, .rules select{width:100%; border:1px solid var(--line); border-radius:5px; padding:6px 7px; font-family:var(--mono); font-size:12px;}
+  .rules td{padding:6px 6px;} .rules th{font-size:11px; padding:8px 6px;}
+  .testbox{display:flex; gap:8px; align-items:center; margin-top:12px; flex-wrap:wrap;}
+  .testbox input{border:1px solid var(--line); border-radius:6px; padding:8px 10px; font-family:var(--mono); font-size:13px; width:220px;}
+  .testres{font-family:var(--mono); font-size:12.5px;}
+  .digits{font-family:var(--mono); font-size:15px; letter-spacing:2px; margin-top:8px;}
+  .digits .i{background:#E3F3E9; color:#1F6B3C;} .digits .p{background:#FFF1D6; color:#8A5A00;}
+  @media (max-width:760px){ .kpis{grid-template-columns:repeat(2,1fr);} .grid2{grid-template-columns:1fr;} }
   @media print{
     @page{size:A4; margin:10mm;}
     body{background:#fff;}
@@ -123,6 +164,12 @@
 </div>
 
 <main id="mainBox" style="display:none;">
+  <nav class="tabs" id="tabs">
+    <button data-tab="stores" class="active">店舗マスタ</button>
+    <button data-tab="dash">集計</button>
+    <button data-tab="settings">設定</button>
+  </nav>
+  <section class="tab active" id="tab-stores">
   <div class="top">
     <div class="title">
       <h2>店舗マスタ</h2>
@@ -145,6 +192,57 @@
     <button class="btn" id="addBtn">＋ 店舗を追加</button>
     <span class="hint" id="countHint"></span>
   </div>
+  </section>
+
+  <!-- 集計 -->
+  <section class="tab" id="tab-dash">
+    <div class="filters">
+      <div class="seg" id="periodSeg">
+        <button data-p="today">今日</button><button data-p="7" class="on">7日間</button><button data-p="30">30日間</button>
+        <button data-p="month">今月</button><button data-p="lastmonth">先月</button>
+      </div>
+      <input type="date" id="dFrom"> 〜 <input type="date" id="dTo">
+      <select id="dStore"><option value="">全店舗</option></select>
+      <button class="btn primary" id="dRun">集計する</button>
+      <span class="spacer" style="flex:1"></span>
+      <button class="btn" id="dCsv">明細をCSVで保存</button>
+    </div>
+    <div id="dashBody"><div class="empty">「集計する」を押してください</div></div>
+  </section>
+
+  <!-- 設定 -->
+  <section class="tab" id="tab-settings">
+    <div class="card">
+      <h3>価格入りインストアコードの桁構成<span class="sub">2始まりのバーコードから売価を取り出すルールです。保存すると各店舗のツールを次に開いたときに反映されます</span></h3>
+      <div style="overflow-x:auto;">
+      <table class="rules">
+        <thead><tr><th>名前</th><th>先頭の数字</th><th>全桁数</th><th>商品コード<br>開始位置</th><th>商品コード<br>桁数</th><th>売価<br>開始位置</th><th>売価<br>桁数</th><th>売価の種類</th><th></th></tr></thead>
+        <tbody id="ruleRows"></tbody>
+      </table>
+      </div>
+      <div class="footer-row" style="margin-top:10px;">
+        <button class="btn" id="ruleAdd">＋ ルールを追加</button>
+        <button class="btn primary" id="ruleSave">ルールを保存</button>
+      </div>
+      <div class="hint" style="margin-top:8px;">位置は左から1桁目を「1」と数えます。例:標準形式「02 12345 00298 C」なら 商品コード=3桁目から5桁、売価=8桁目から5桁。先頭の数字は「02,20-29」のようにカンマと範囲で指定します。</div>
+      <div class="testbox">
+        <span class="hint">試す:</span><input id="ruleTest" placeholder="バーコードの数字13桁" inputmode="numeric">
+        <span class="testres" id="ruleTestRes"></span>
+      </div>
+      <div class="digits" id="ruleDigits"></div>
+    </div>
+    <div class="card">
+      <h3>商品マスタ<span class="sub">JANスキャンやインストア商品の商品名・税抜売価を自動で補う一覧です</span></h3>
+      <p class="hint" style="font-size:12.5px; line-height:1.8; margin:0 0 10px;">スプレッドシートの「商品マスタ」シートに、A列:コード(JAN13桁、またはインストアの商品コード部分)、B列:商品名、C列:税抜売価 を貼り付けてください。POSや基幹システムから出力した一覧をそのまま貼り付けられます。</p>
+      <div class="footer-row">
+        <span id="itemInfo" class="hint">登録件数:-</span>
+        <span style="display:flex; gap:8px;">
+          <a class="btn" id="openSheet" target="_blank" rel="noopener">スプレッドシートを開く</a>
+          <button class="btn primary" id="backfillBtn">売価が空欄の記録を補完する</button>
+        </span>
+      </div>
+    </div>
+  </section>
 </main>
 
 <div class="savebar" id="saveBar">
@@ -201,7 +299,7 @@ async function api(op, extra){
   if (!api.checked){
     const r = await fetch(GAS_URL).then(r => r.json()).catch(() => null);
     if (!r) throw Object.assign(new Error('スプレッドシートに接続できません'), { code:'net' });
-    if (!r.version || r.version < 3) throw Object.assign(new Error('Apps Scriptが古いバージョンです。最新の Code.gs を貼り直し、setup を実行して「新しいバージョン」でデプロイしてください'), { code:'old' });
+    if (!r.version || r.version < 6) throw Object.assign(new Error('Apps Scriptが古いバージョンです。最新の Code.gs を貼り直し、setup を実行して「新しいバージョン」でデプロイしてください'), { code:'old' });
     api.checked = true;
   }
   const res = await fetch(GAS_URL, { method:'POST', body: JSON.stringify(Object.assign({ action:'admin', op, password }, extra || {})) });
@@ -215,6 +313,7 @@ function apply(json){
   stores = saved.map(s => Object.assign({}, s));
   counts = json.counts || {};
   render();
+  fillStoreFilter();
   setStatus('スプレッドシートに接続済み', 'ok');
 }
 
@@ -357,6 +456,183 @@ $('loginBtn').onclick = () => { const pw = $('pwInput').value.trim(); if (pw) lo
 $('pwInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').click(); });
 $('logoutBtn').onclick = () => { try{ localStorage.removeItem(PW_KEY); }catch(_){} password = ''; $('pwInput').value = ''; showLogin(); };
 window.addEventListener('beforeunload', e => { if (isDirty()){ e.preventDefault(); e.returnValue = ''; } });
+
+/* ================= tabs ================= */
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('active', x === b));
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + b.dataset.tab));
+  if (b.dataset.tab === 'dash' && !dashLoaded) runDash();
+  if (b.dataset.tab === 'settings' && !settingsLoaded) loadSettings();
+});
+
+/* ================= 集計 ================= */
+let dashLoaded = false, lastDash = null;
+const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const yen = n => '¥' + Math.round(n || 0).toLocaleString('ja-JP');
+const fmt = n => Math.round(n || 0).toLocaleString('ja-JP');
+function setPeriod(p){
+  const now = new Date(); let f = new Date(now), t = new Date(now);
+  if (p === '7') f.setDate(now.getDate() - 6);
+  else if (p === '30') f.setDate(now.getDate() - 29);
+  else if (p === 'month') f = new Date(now.getFullYear(), now.getMonth(), 1);
+  else if (p === 'lastmonth'){ f = new Date(now.getFullYear(), now.getMonth() - 1, 1); t = new Date(now.getFullYear(), now.getMonth(), 0); }
+  $('dFrom').value = ymd(f); $('dTo').value = ymd(t);
+  document.querySelectorAll('#periodSeg button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
+}
+document.querySelectorAll('#periodSeg button').forEach(b => b.onclick = () => { setPeriod(b.dataset.p); runDash(); });
+['dFrom','dTo'].forEach(id => $(id).addEventListener('change', () => document.querySelectorAll('#periodSeg button').forEach(b => b.classList.remove('on'))));
+$('dRun').onclick = () => runDash();
+$('dStore').onchange = () => runDash();
+setPeriod('7');
+
+function fillStoreFilter(){
+  const sel = $('dStore'), cur = sel.value;
+  sel.innerHTML = '<option value="">全店舗</option>' + saved.map(s => `<option value="${esc(s.code)}">${esc(s.code)} ${esc(s.name)}</option>`).join('');
+  sel.value = cur;
+}
+
+async function runDash(){
+  if ($('dFrom').value > $('dTo').value){ toast('期間の指定が逆です', true); return; }
+  $('dashBody').classList.add('loading');
+  try{
+    const json = await api('dashboard', { from: $('dFrom').value, to: $('dTo').value, store: $('dStore').value });
+    lastDash = json.data; dashLoaded = true; renderDash(json.data);
+  }catch(err){
+    toast(err.message, true);
+    if (err.code === 'unauthorized') showLogin(err.message);
+  }finally{ $('dashBody').classList.remove('loading'); }
+}
+
+function dayList(from, to){
+  const out = []; const d = new Date(from + 'T00:00:00'); const end = new Date(to + 'T00:00:00');
+  while (d <= end && out.length < 400){ out.push(ymd(d)); d.setDate(d.getDate() + 1); }
+  return out;
+}
+function dayChart(d){
+  const map = {}; d.byDay.forEach(x => map[x.date] = x);
+  const days = dayList(d.from, d.to);
+  if (!days.length) return '<div class="empty">期間を指定してください</div>';
+  const vals = days.map(k => (map[k] || {}).amount || 0);
+  const max = Math.max(1, ...vals);
+  const W = 640, H = 200, padL = 52, padB = 26, iw = W - padL - 8, ih = H - padB - 10;
+  const bw = iw / days.length;
+  const nice = (() => { const e = Math.pow(10, Math.floor(Math.log10(max))); const m = max / e; return (m <= 2 ? 2 : m <= 5 ? 5 : 10) * e; })();
+  let g = '';
+  for (let i = 0; i <= 4; i++){
+    const y = 10 + ih - ih * i / 4, v = nice * i / 4;
+    g += `<line x1="${padL}" x2="${W - 8}" y1="${y}" y2="${y}" stroke="#E3E8E5"/><text x="${padL - 6}" y="${y + 4}" font-size="10" text-anchor="end" fill="#6B7A72">${v >= 10000 ? (v / 10000).toFixed(v % 10000 ? 1 : 0) + '万' : fmt(v)}</text>`;
+  }
+  const step = Math.ceil(days.length / 10);
+  days.forEach((k, i) => {
+    const v = vals[i], h = ih * v / nice, x = padL + i * bw;
+    g += `<rect x="${x + bw * 0.15}" y="${10 + ih - h}" width="${Math.max(1, bw * 0.7)}" height="${h}" fill="#1F8A4C" rx="2"><title>${k} ${yen(v)}(${(map[k] || {}).records || 0}件)</title></rect>`;
+    if (i % step === 0) g += `<text x="${x + bw / 2}" y="${H - 8}" font-size="10" text-anchor="middle" fill="#6B7A72">${k.slice(5).replace('-', '/')}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="日別の廃棄額">${g}</svg>`;
+}
+function hbars(list, label, valueKey, n){
+  if (!list.length) return '<div class="empty">データがありません</div>';
+  const max = Math.max(1, ...list.map(x => x[valueKey]));
+  return list.slice(0, n).map(x => `<div class="hbar"><span class="n" title="${esc(label(x))}">${esc(label(x))}</span><span class="b"><i style="width:${(x[valueKey] / max * 100).toFixed(1)}%"></i></span><span class="a">${valueKey === 'amount' ? yen(x[valueKey]) : fmt(x[valueKey])}</span></div>`).join('');
+}
+function renderDash(d){
+  const t = d.totals;
+  const wd = ['日','月','火','水','木','金','土'];
+  const wdList = d.byWeekday.map((v, i) => ({ name: wd[i], amount: v }));
+  const types = Object.keys(d.byType).map(k => ({ name: k, amount: d.byType[k].amount, records: d.byType[k].records }));
+  $('dashBody').innerHTML = `
+    <div class="kpis">
+      <div class="kpi"><div class="l">廃棄額(税抜)</div><div class="v">${yen(t.amount)}</div><div class="s">${esc(d.from)} 〜 ${esc(d.to)}</div></div>
+      <div class="kpi"><div class="l">記録件数</div><div class="v">${fmt(t.records)}</div><div class="s">売価のある記録1件あたり ${yen((t.records - t.noPrice) > 0 ? t.amount / (t.records - t.noPrice) : 0)}</div></div>
+      <div class="kpi"><div class="l">数量合計</div><div class="v">${fmt(t.qty)}</div><div class="s">訂正(マイナス)を差し引き後</div></div>
+      <div class="kpi"><div class="l">売価なしの記録</div><div class="v" style="color:${t.noPrice ? 'var(--warn)' : 'inherit'}">${fmt(t.noPrice)}</div><div class="s">${t.noPrice ? '商品マスタ登録後「設定」で補完できます' : '全件に売価があります'}</div></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h3>日別の廃棄額</h3>${dayChart(d)}</div>
+      <div class="card"><h3>店舗別の廃棄額<span class="sub">上位15店舗</span></h3>${hbars(d.byStore, x => x.name, 'amount', 15)}</div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h3>商品別ランキング<span class="sub">廃棄額の多い順・上位30</span></h3>
+        ${d.byItem.length ? `<table class="mini"><thead><tr><th>#</th><th>商品名 / JAN</th><th class="num">件数</th><th class="num">数量</th><th class="num">廃棄額</th></tr></thead><tbody>
+        ${d.byItem.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name || x.jan)}${x.name && x.jan ? `<br><span class="hint" style="font-family:var(--mono)">${esc(x.jan)}</span>` : ''}</td><td class="num">${fmt(x.records)}</td><td class="num">${fmt(x.qty)}</td><td class="num">${yen(x.amount)}</td></tr>`).join('')}
+        </tbody></table>` : '<div class="empty">データがありません</div>'}
+      </div>
+      <div>
+        <div class="card"><h3>曜日別の廃棄額</h3>${hbars(wdList, x => x.name + '曜日', 'amount', 7)}</div>
+        <div class="card"><h3>記録方法の内訳</h3>${hbars(types, x => x.name + `(${x.records}件)`, 'amount', 5)}</div>
+      </div>
+    </div>
+    <div class="card"><h3>明細<span class="sub">新しい順・最大500件</span></h3>
+      ${d.detail.length ? `<div class="detail-wrap"><table class="mini"><thead><tr><th>日時</th><th>店舗</th><th>区分</th><th>JAN</th><th>商品名</th><th class="num">税抜</th><th class="num">数量</th><th class="num">廃棄額</th><th>売価の出所</th></tr></thead><tbody>
+      ${d.detail.map(r => `<tr><td style="white-space:nowrap">${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td style="font-family:var(--mono)">${esc(r[3])}</td><td>${esc(r[4])}</td><td class="num">${r[5] === '' ? '-' : fmt(r[5])}</td><td class="num">${fmt(r[6])}</td><td class="num">${r[7] === '' ? '-' : yen(r[7])}</td><td>${esc(r[8])}</td></tr>`).join('')}
+      </tbody></table></div>` : '<div class="empty">この期間の記録はありません</div>'}
+    </div>`;
+}
+$('dCsv').onclick = () => {
+  if (!lastDash || !lastDash.detail.length){ toast('先に集計してください', true); return; }
+  const head = ['日時','店舗','区分','JAN','商品名','税抜価格','数量','廃棄額(税抜)','売価の出所'];
+  const q = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const csv = '﻿' + [head, ...lastDash.detail].map(r => r.map(q).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = `廃棄明細_${lastDash.from}_${lastDash.to}.csv`; a.click();
+};
+
+/* ================= 設定 ================= */
+let settingsLoaded = false, rules = [];
+async function loadSettings(){
+  try{
+    const json = await api('settings');
+    settingsLoaded = true; rules = json.rules || []; renderRules();
+    $('itemInfo').textContent = '商品マスタの登録件数:' + fmt(json.items) + ' 件';
+    if (json.itemSheetUrl) $('openSheet').href = json.itemSheetUrl;
+  }catch(err){ toast(err.message, true); if (err.code === 'unauthorized') showLogin(err.message); }
+}
+function renderRules(){
+  $('ruleRows').innerHTML = rules.map((r, i) => `<tr data-i="${i}">
+    <td><input data-k="name" value="${esc(r.name)}" style="min-width:120px; font-family:inherit"></td>
+    <td><input data-k="prefixes" value="${esc(r.prefixes)}" style="min-width:90px"></td>
+    ${['length','itemStart','itemLen','priceStart','priceLen'].map(k => `<td><input data-k="${k}" type="number" min="1" max="30" value="${esc(r[k])}" style="width:62px"></td>`).join('')}
+    <td><select data-k="priceType"><option ${r.priceType === '税込' ? 'selected' : ''}>税込</option><option ${r.priceType === '税抜' ? 'selected' : ''}>税抜</option></select></td>
+    <td><button class="btn small" data-del="${i}">削除</button></td></tr>`).join('') || '<tr><td colspan="9" class="empty">ルールがありません(インストアコードから売価を取り出しません)</td></tr>';
+  testRule();
+}
+$('ruleRows').addEventListener('input', e => {
+  const k = e.target.dataset.k; if (!k) return;
+  const r = rules[Number(e.target.closest('tr').dataset.i)];
+  r[k] = ['length','itemStart','itemLen','priceStart','priceLen'].includes(k) ? Number(e.target.value) : e.target.value;
+  testRule();
+});
+$('ruleRows').addEventListener('change', e => { if (e.target.dataset.k === 'priceType'){ rules[Number(e.target.closest('tr').dataset.i)].priceType = e.target.value; testRule(); } });
+$('ruleRows').addEventListener('click', e => { const d = e.target.dataset.del; if (d !== undefined){ rules.splice(Number(d), 1); renderRules(); } });
+$('ruleAdd').onclick = () => { rules.push({ name:'新しいルール', prefixes:'02', length:13, itemStart:3, itemLen:5, priceStart:8, priceLen:5, priceType:'税込' }); renderRules(); };
+$('ruleSave').onclick = async () => {
+  try{ const json = await api('saveRules', { rules }); rules = json.rules; renderRules(); toast('保存しました。各店舗のツールは次に開いたときに反映されます'); }
+  catch(err){ toast(err.message, true); }
+};
+function matchPrefix(code, prefixes){
+  return String(prefixes).split(',').some(part => { const m = part.split('-'); if (m.length === 1) return code.startsWith(m[0]);
+    const len = m[0].length, head = Number(code.slice(0, len)); return code.length >= len && head >= Number(m[0]) && head <= Number(m[1]); });
+}
+function testRule(){
+  const code = $('ruleTest').value.replace(/\D/g, '');
+  $('ruleDigits').innerHTML = ''; if (!code){ $('ruleTestRes').textContent = ''; return; }
+  const r = rules.find(r => code.length === Number(r.length) && matchPrefix(code, r.prefixes));
+  if (!r){ $('ruleTestRes').textContent = '→ インストアコードではありません(JANとして扱います)'; return; }
+  const item = code.substr(r.itemStart - 1, r.itemLen), price = Number(code.substr(r.priceStart - 1, r.priceLen));
+  const ex = r.priceType === '税込' ? Math.round(price / 1.08) : price;
+  $('ruleTestRes').textContent = `→ 「${r.name}」 商品コード ${item} / 売価 ¥${fmt(price)}(${r.priceType}) → 税抜 ¥${fmt(ex)}`;
+  $('ruleDigits').innerHTML = code.split('').map((c, i) => {
+    const p = i + 1; const cls = p >= r.itemStart && p < r.itemStart + r.itemLen ? 'i' : (p >= r.priceStart && p < r.priceStart + r.priceLen ? 'p' : '');
+    return `<span class="${cls}">${c}</span>`; }).join('') + '<span class="hint" style="letter-spacing:0; margin-left:12px;">緑=商品コード 橙=売価</span>';
+}
+$('ruleTest').addEventListener('input', testRule);
+$('backfillBtn').onclick = async () => {
+  $('backfillBtn').disabled = true;
+  try{ const json = await api('backfill'); toast(json.filled + ' 件の売価を補完しました'); dashLoaded = false; }
+  catch(err){ toast(err.message, true); }
+  finally{ $('backfillBtn').disabled = false; }
+};
 
 (function init(){
   if (typeof qrcode === 'undefined') console.warn('QRライブラリを読み込めませんでした');
